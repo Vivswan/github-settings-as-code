@@ -7,11 +7,9 @@
  */
 
 import { undocumentedRoutes, type UnshippedGraphqlSdl, unshippedGraphqlSdl } from "../upstream-gaps/gap.js";
-import { GAP as issueCreationPolicy } from "../upstream-gaps/issue-creation-policy.js";
 import { GAP as lfs } from "../upstream-gaps/lfs.js";
 
 const GAPS = {
-  "issue-creation-policy": issueCreationPolicy,
   lfs,
 } as const;
 
