@@ -121,6 +121,40 @@ describe("toJsonSchema", () => {
       { description: "x" },
     ],
     [
+      // GitHub spells a nullable object reference as nullable: true beside allOf [$ref] (label.archived_by);
+      // null must validate, and allOf cannot carry a null branch.
+      "nullable beside a bare allOf moves under an anyOf beside a null branch",
+      [
+        {
+          nullable: true,
+          description: "x",
+          allOf: [{ type: "object", properties: { login: { type: "string" } } }],
+        },
+      ],
+      {
+        description: "x",
+        anyOf: [
+          { allOf: [{ type: "object", properties: { login: { type: "string" } } }] },
+          { type: "null" },
+        ],
+      },
+    ],
+    [
+      // The wrapper admits null through its anyOf, not a type array; a second null branch on the outer oneOf
+      // would make null match two branches and fail exactly-one.
+      "a nullable oneOf whose branch is a nullable object reference gains no second null branch",
+      [
+        {
+          nullable: true,
+          oneOf: [{ nullable: true, allOf: [{ type: "object" }] }, { type: "string" }],
+        },
+        true,
+      ],
+      {
+        oneOf: [{ anyOf: [{ allOf: [{ type: "object" }] }, { type: "null" }] }, { type: "string" }],
+      },
+    ],
+    [
       "nullable beside a bare oneOf gains a null branch (request variant keeps oneOf)",
       [nullableOneOf, true],
       {
