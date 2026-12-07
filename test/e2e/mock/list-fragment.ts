@@ -30,7 +30,7 @@ export interface ListMockSpec {
   /** A create GitHub refuses against the items already stored (an autolink prefix that begins, or is begun by, a live one): the 422 message, or undefined when the server accepts it; runs after the uniqueness rule. */
   readonly rejects?: (item: Json, siblings: readonly Json[]) => string | undefined;
 
-  /** A body key the server does not store as is but turns into reported fields (a label's archived into archived_at and archived_by); runs on create, on update, and on a seed buildState completes, once the body has landed on the item and before `owned`. */
+  /** A body key the server turns into reported fields instead of storing it (a label's archived into archived_at and archived_by); runs on create, update, and seed completion once the body is on the item, before `owned`. */
   readonly effects?: (item: Json, body: Json) => void;
 }
 

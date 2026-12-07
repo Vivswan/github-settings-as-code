@@ -155,7 +155,10 @@ describe("labels", () => {
     expect(result).toEqual({
       ops: [],
       notes: [
-        'labels[legacy]: "archived_at" is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), so a declared value that differs from the live one drifts on every check and its update re-runs on every apply without converging; remove it from the settings file',
+        'labels[legacy]: "archived_at" is a value GitHub reports, not a setting it accepts ' +
+          "(the GET returns it, neither the POST nor the PATCH takes it), so a declared value that " +
+          "differs from the live one drifts on every check and its update re-runs on every apply " +
+          "without converging; remove it from the settings file",
       ],
       drift: [],
     });

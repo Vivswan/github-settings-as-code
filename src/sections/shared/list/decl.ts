@@ -160,7 +160,13 @@ type ReportedKey<Ends> = Exclude<
   BodyKeys<RouteOf<Ends, "create"> | RouteOf<Ends, "update">>
 >;
 
-/** The keys the `update` body takes and the `create` body does not (a label's archived): a fresh item holds GitHub's value for each until an update sets it. */
+/**
+ * The keys the `update` body takes and the `create` body does not (a label's archived): a fresh item holds GitHub's
+ * value for each until an update sets it. A section declares them under `updateOnly`, each at that fresh value. The
+ * create drops them; when the write holds one at another value, the update setting it follows the create, addressed
+ * from the write (toWrite's contract: the write is the converged item); the snapshot leaves out one at its fresh
+ * value. The rename key is not one: it names the item and sets nothing on it.
+ */
 type UpdateOnlyKey<Ends> = Exclude<
   BodyKeys<RouteOf<Ends, "update">>,
   BodyKeys<RouteOf<Ends, "create">>
@@ -402,12 +408,7 @@ interface ListSectionDeclFields<
   /** Every entry key GitHub only reports (see ReportedKey), mapped to `true`, so a key left out or one a write takes fails to compile; an entry declaring one draws a note in every plan. */
   readonly reported: { readonly [P in ReportedKey<Ends>]: true };
 
-  /**
-   * The entry keys the update takes and the create does not (see UpdateOnlyKey), each at the value a fresh item
-   * holds. The create drops them; when the write holds one at another value, the update setting it follows the
-   * create, addressed from the write (toWrite's contract: the write is the converged item). The snapshot leaves out
-   * one at its fresh value. The rename key is not declared here: it names the item and sets nothing on it.
-   */
+  /** The update-only keys (see UpdateOnlyKey) at the value a fresh item holds; undeclarable without an update role. */
   readonly updateOnly?: [UpdateOnlyKey<Ends>] extends [never]
     ? never
     : { readonly [P in UpdateOnlyKey<Ends>]?: FreshValue };
