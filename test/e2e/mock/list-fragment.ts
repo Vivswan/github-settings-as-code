@@ -29,6 +29,9 @@ export interface ListMockSpec {
 
   /** A create GitHub refuses against the items already stored (an autolink prefix that begins, or is begun by, a live one): the 422 message, or undefined when the server accepts it; runs after the uniqueness rule. */
   readonly rejects?: (item: Json, siblings: readonly Json[]) => string | undefined;
+
+  /** A body key the server does not store as is but turns into reported fields (a label's archived into archived_at and archived_by); runs on create, on update, and on a seed buildState completes, once the body has landed on the item and before `owned`. */
+  readonly effects?: (item: Json, body: Json) => void;
 }
 
 /** The roles a dictionary declares, which the derived fragment serves - no update handler without an update role. */
@@ -78,6 +81,7 @@ export function mockFragmentFor<
     if (name !== undefined) {
       item[identity.field] = name;
     }
+    spec.effects?.(item, asObject(body));
     Object.assign(item, spec.owned(id, state.slug, item, spec.collection(state)));
     return ok(item);
   };
@@ -100,6 +104,7 @@ export function mockFragmentFor<
       }
       const id = state.nextId++;
       const item: Json = { ...spec.defaults, ...payload };
+      spec.effects?.(item, payload);
       Object.assign(item, spec.owned(id, state.slug, item, spec.collection(state)));
       spec.collection(state).push(item);
       return { status: 201, body: item };

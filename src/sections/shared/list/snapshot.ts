@@ -21,7 +21,16 @@ import {
 } from "../snapshot-helpers.js";
 import type { ErasedDecl, ListEndpoints, ListSectionKey } from "./decl.js";
 import { readItem, readLive } from "./reads.js";
-import { declaredSecrets, type Fields, leafOf, nameOf, pathOf, withValueAt } from "./write.js";
+import {
+  declaredSecrets,
+  type Fields,
+  leafOf,
+  nameOf,
+  pathOf,
+  updateOnlyAtFresh,
+  withoutPaths,
+  withValueAt,
+} from "./write.js";
 
 /** The section's value: its entries under the policy knob, or nothing when every live item was set aside for its name, so the document never declares an empty list that deletes what it could not name. */
 function declaredValue(
@@ -92,6 +101,8 @@ export async function snapshotList(
         continue;
       }
       let entry = projectOntoSchema(decl.entry, yield* lens.fromLive(body)) as Fields;
+      // An update-only key at its fresh value (`updateOnly` in decl.ts) says nothing a declaration needs.
+      entry = withoutPaths(entry, updateOnlyAtFresh(decl, entry));
       for (const field of declaredSecrets(decl, entry)) {
         const id = Object.values(decl.address(item)).join("_");
         const { variable, reference } = snapshotSecretReference(noun, id);

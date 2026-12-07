@@ -28,6 +28,7 @@ export const LabelConfig = open({
   name: pathSegmentName("the name of a label"),
   color: LabelColor.optional(),
   description: LabelDescription.optional(),
+  archived: z.boolean().optional(),
   new_name: pathSegmentName("the name of a label").optional(),
 }).meta({ id: "LabelConfig" });
 

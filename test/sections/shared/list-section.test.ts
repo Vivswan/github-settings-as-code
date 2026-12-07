@@ -42,8 +42,11 @@ const LIST = "GET /repos/o/r/labels?per_page=100&page=1";
 /** The labels dictionary without its update role: a resource GitHub could not edit. */
 const { update: _update, ...IMMUTABLE_ENDPOINTS } = base.endpoints;
 
+/** The declaration over it: without an update role there is no update-only key either. */
+const { updateOnly: _updateOnly, ...IMMUTABLE_BASE } = base;
+
 /** The module over that dictionary. */
-const immutable = listSection({ ...base, endpoints: IMMUTABLE_ENDPOINTS });
+const immutable = listSection({ ...IMMUTABLE_BASE, endpoints: IMMUTABLE_ENDPOINTS });
 
 /** The derived mock fake over a variant module, seeded with `live`. */
 function fakeFor<Ends extends ListEndpoints, Live extends object, Key extends string>(
@@ -221,6 +224,18 @@ describe("listSection", () => {
       // @ts-expect-error the POST takes `color`, so it is a setting, not a reported key
       reported: { id: true, node_id: true, url: true, default: true, color: true },
     });
+    // The update-only map's controls: its keys are the PATCH's alone, and without a PATCH there is none to name.
+    listSection({
+      ...base,
+      // @ts-expect-error the POST takes `color`, so it is not update-only
+      updateOnly: { color: "ededed" },
+    });
+    listSection({
+      ...IMMUTABLE_BASE,
+      endpoints: IMMUTABLE_ENDPOINTS,
+      // @ts-expect-error without an update role no key is update-only
+      updateOnly: { archived: false },
+    });
   });
 
   test("two entries claiming one identity (a rename target and a current name) are one validate issue at the later claim's field, in both declared forms", () => {
@@ -285,7 +300,7 @@ describe("listSection", () => {
     expect(second.ops).toEqual([]);
 
     const recreating = listSection({
-      ...base,
+      ...IMMUTABLE_BASE,
       endpoints: IMMUTABLE_ENDPOINTS,
       lens: { ...base.lens, wire: (write) => ({ ...write, via: "wire" }) },
     });
@@ -372,7 +387,7 @@ describe("listSection", () => {
       secrets: ["description"],
     });
     listSection({
-      ...base,
+      ...IMMUTABLE_BASE,
       endpoints: IMMUTABLE_ENDPOINTS,
       // @ts-expect-error a resource GitHub cannot edit has no carrier: a recreate would re-send the value on every run
       secrets: ["description"],
@@ -497,7 +512,7 @@ describe("listSection without an update role", () => {
 
   test("the recreate seam carries a live field the write leaves undeclared onto the create", async () => {
     const seeded = listSection({
-      ...base,
+      ...IMMUTABLE_BASE,
       endpoints: IMMUTABLE_ENDPOINTS,
       recreate: (live, write) => ({ ...write, description: live.description ?? "" }),
     });

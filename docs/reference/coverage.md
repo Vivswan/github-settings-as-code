@@ -151,7 +151,8 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - Full CRUD on /repos/{owner}/{repo}/labels: upsert by name, rename via new_name (Probot parity).
 - Undeclared labels are DELETED loudly by default; the wrapped `_undeclared: keep` form keeps them, each surfaced as a note.
 - A declared key the GET reports and neither the POST nor the PATCH takes (id, node_id, url, default, archived_at, archived_by) draws a note in check and in apply, whatever its value and with or without a live label: a value that differs from the live one drifts on every check, and its update re-runs on every apply.
-- Snapshot reads the live labels back as entries under the delete default.
+- `archived: true` archives a label and `archived: false` unarchives it through the PATCH; a new label declared archived is created, then archived in the same run, since the POST does not take the key. An entry without the key leaves the live archived state alone. On a GitHub Enterprise Server without label archiving every label reads as active, so a declared `archived: true` drifts on every run.
+- Snapshot reads the live labels back as entries under the delete default; an archived label carries `archived: true`, an active one no `archived` key.
 
 **Rulesets** (`rulesets`)
 

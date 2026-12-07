@@ -1,0 +1,42 @@
+name: labels-unarchive-apply-converges
+description: >-
+  A live archived label declared `archived: false` is unarchived through the PATCH, and a live
+  archived label whose entry leaves the key out is left archived: the key absent means the live
+  state stands, as for any optional key.
+settings:
+  labels:
+    - name: legacy
+      color: cccccc
+      archived: false
+    - name: retired
+      color: dddddd
+live_state:
+  labels:
+    - name: legacy
+      color: cccccc
+      description: null
+      archived_at: 2026-01-01T00:00:00Z
+      archived_by:
+        { login: e2e-archiver, id: 1, node_id: MDQ6VXNlcjE=, type: User, site_admin: false }
+    - name: retired
+      color: dddddd
+      description: null
+      archived_at: 2026-01-01T00:00:00Z
+      archived_by:
+        { login: e2e-archiver, id: 1, node_id: MDQ6VXNlcjE=, type: User, site_admin: false }
+inputs:
+  mode: apply
+expect:
+  exit_code: 0
+  result: applied
+  outcomes:
+    labels: applied
+  mutations:
+    - PATCH /repos/{repo}/labels/legacy
+  never:
+    - PATCH /repos/{repo}/labels/retired
+    - POST /repos/{repo}/labels
+    - DELETE /repos/{repo}/labels
+  stdout_contains:
+    - 'labels: updated label "legacy"'
+  fixpoint: converges
