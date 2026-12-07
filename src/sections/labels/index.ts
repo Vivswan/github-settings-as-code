@@ -92,6 +92,13 @@ export const labelsSection = listSection({
     matchBy: {},
   },
   replaces: false,
-  reported: { id: true, node_id: true, url: true, default: true },
+  reported: {
+    id: true,
+    node_id: true,
+    url: true,
+    default: true,
+    archived_at: true,
+    archived_by: true,
+  },
   prose: { undeclaredAction: "DELETE it" },
 });

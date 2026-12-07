@@ -106,10 +106,13 @@ export function pathMatches(template: string, pathname: string): boolean {
   return matchesTemplate(template, pathname);
 }
 
-/** Whether a rewritten branch already admits null through its type array. */
+/** Whether a rewritten branch already admits null: through its type array, or through an anyOf branch that does (the nullable object reference's wrapper). */
 function acceptsNull(branch: unknown): boolean {
-  const type = (branch as Json | null)?.type;
-  return Array.isArray(type) ? type.includes("null") : type === "null";
+  const { type, anyOf } = (branch as Json | null) ?? {};
+  if (Array.isArray(type) ? type.includes("null") : type === "null") {
+    return true;
+  }
+  return Array.isArray(anyOf) && anyOf.some(acceptsNull);
 }
 
 /** The keyword rewrite of one schema object: the annotation keys drop; for a response schema (keepRequired false) `required` drops too and a bare oneOf widens to anyOf. */
@@ -149,6 +152,8 @@ function widenNullableType(out: Json): void {
 /**
  * nullable beside a bare oneOf/anyOf (the custom property `value` schema): a null branch keeps oneOf's
  * exactly-one semantics only while no branch takes null itself, as the string branch does since 24.0.0.
+ * nullable beside a bare allOf is GitHub's nullable object reference (label.archived_by); every allOf
+ * branch must match, so null cannot join it as a branch, and the allOf moves under an anyOf beside one.
  */
 function widenNullableCombinators(out: Json): void {
   for (const combinator of ["oneOf", "anyOf"] as const) {
@@ -156,6 +161,10 @@ function widenNullableCombinators(out: Json): void {
     if (Array.isArray(branches) && !branches.some(acceptsNull)) {
       out[combinator] = [...branches, { type: "null" }];
     }
+  }
+  if (Array.isArray(out.allOf) && !("oneOf" in out) && !("anyOf" in out)) {
+    out.anyOf = [{ allOf: out.allOf }, { type: "null" }];
+    delete out.allOf;
   }
 }
 
@@ -165,6 +174,7 @@ function widenNullableCombinators(out: Json): void {
  * the mock serves only the subset the action reads; request bodies keep it (small, author-controlled).
  *
  *   nullable: true            -> "null" joins the type array (and a sibling enum)
+ *   nullable beside allOf     -> anyOf [the allOf, null]: a nullable object reference
  *   example/xml/discriminator -> dropped, annotation only
  *   oneOf, required dropped   -> anyOf: the widened branches overlap, so exactly-one would fail
  */

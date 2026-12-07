@@ -15,6 +15,8 @@ export const LABELS_MOCK: ListMockSpec = {
     node_id: `MDU6TGFiZWw${id}`,
     url: `https://api.github.com/repos/${slug}/labels/${String(label.name)}`,
     default: false,
+    archived_at: null,
+    archived_by: null,
   }),
   unique: "identity",
 };
