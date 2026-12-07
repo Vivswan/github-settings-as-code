@@ -1,7 +1,8 @@
 /**
  * `labels:` section: labels on the shared list engine, matched by name without regard to case. Undeclared labels
  * are deleted by default (Probot parity), `new_name` renames in place, and both sides of the comparison carry the
- * color as GitHub stores it (lowercase, no "#"), so a declared "#D73A4A" does not drift.
+ * color as GitHub stores it (lowercase, no "#"), so a declared "#D73A4A" does not drift. `archived` reads off
+ * GitHub's archived_at; the POST cannot set it, so a new label declared archived is created, then archived.
  */
 
 import { ok } from "neverthrow";
@@ -31,12 +32,17 @@ function normalizeColor(color: string): HexColor {
 
 type LabelWrite = ListWrite<"name"> & { readonly color?: HexColor };
 
-type LabelComparable = ListComparable<"name"> & { readonly color: HexColor };
+type LabelComparable = ListComparable<"name"> & {
+  readonly color: HexColor;
+  readonly archived: boolean;
+};
 
 const LiveLabel = z.looseObject({
   name: z.string(),
   color: z.string(),
   description: z.string().nullable(),
+  // Absent on a GitHub Enterprise Server without label archiving, where no label is archived.
+  archived_at: z.string().nullable().optional(),
 });
 
 const ENDPOINTS = {
@@ -76,10 +82,11 @@ export const labelsSection = listSection({
   },
   address: (live) => ({ name: live.name }),
   lens: {
-    toWrite: ({ name, new_name, color, description, ...passthrough }): LabelWrite => ({
+    toWrite: ({ name, new_name, color, description, archived, ...passthrough }): LabelWrite => ({
       name: new_name ?? name,
       ...(color === undefined ? {} : { color: normalizeColor(color) }),
       ...(description === undefined ? {} : { description }),
+      ...(archived === undefined ? {} : { archived }),
       ...passthrough,
     }),
     // GitHub returns null for an empty description, which the file spells "".
@@ -88,6 +95,7 @@ export const labelsSection = listSection({
         ...live,
         color: normalizeColor(live.color),
         description: live.description ?? "",
+        archived: (live.archived_at ?? null) !== null,
       }),
     matchBy: {},
   },
@@ -100,5 +108,6 @@ export const labelsSection = listSection({
     archived_at: true,
     archived_by: true,
   },
+  updateOnly: { archived: false },
   prose: { undeclaredAction: "DELETE it" },
 });

@@ -67,6 +67,103 @@ describe("labels", () => {
     expect(api.calls.map((c) => `${c.method} ${c.path}`)).toEqual([LIST]);
   });
 
+  test("a missing label declared archived is created without the key, then archived by the PATCH, since the POST does not take it; declared active it is created alone", async () => {
+    const api = new MockApi({ [LIST]: { data: [] } });
+    const result = await plan(api, [
+      { name: "legacy", color: "cccccc", archived: true },
+      { name: "fresh", color: "eeeeee", archived: false },
+    ]);
+    expect(result.ops).toEqual([
+      {
+        role: "create",
+        payload: { name: "legacy", color: "cccccc" },
+        describe: 'creating label "legacy"',
+        drift: [
+          "labels[legacy]: missing - declared in the settings file but not on the repo; apply will create it",
+        ],
+        change: 'created label "legacy"',
+      },
+      {
+        role: "update",
+        params: { name: "legacy" },
+        payload: { archived: true },
+        describe: 'updating label "legacy" right after its create',
+        drift: [
+          "labels[legacy].archived: declared true, which the POST does not take; apply will set it right after the create",
+        ],
+        change: 'updated label "legacy" (archived, which the POST does not take)',
+      },
+      {
+        role: "create",
+        payload: { name: "fresh", color: "eeeeee" },
+        describe: 'creating label "fresh"',
+        drift: [
+          "labels[fresh]: missing - declared in the settings file but not on the repo; apply will create it",
+        ],
+        change: 'created label "fresh"',
+      },
+    ]);
+  });
+
+  test("the update after a create is addressed by the created name: the rename target of a renaming entry", async () => {
+    const api = new MockApi({ [LIST]: { data: [] } });
+    const result = await plan(api, [{ name: "old", new_name: "legacy", archived: true }]);
+    expect(result.ops.map((op) => [op.role, op.params, op.payload])).toEqual([
+      ["create", undefined, { name: "legacy" }],
+      ["update", { name: "legacy" }, { archived: true }],
+    ]);
+  });
+
+  test("archived reads off archived_at: a live archived label declared active drifts to one PATCH, and an entry without the key leaves the live state alone", async () => {
+    const archived = { description: null, archived_at: "2026-01-01T00:00:00Z" };
+    const api = new MockApi({
+      [LIST]: {
+        data: [
+          { name: "legacy", color: "cccccc", ...archived },
+          { name: "retired", color: "dddddd", ...archived },
+        ],
+      },
+    });
+    const result = await plan(api, [
+      { name: "legacy", color: "cccccc", archived: false },
+      { name: "retired", color: "dddddd" },
+    ]);
+    expect(result.ops).toEqual([
+      {
+        role: "update",
+        params: { name: "legacy" },
+        payload: { new_name: "legacy", color: "cccccc", archived: false },
+        describe: 'updating label "legacy"',
+        drift: [
+          "labels[legacy].archived: declared false != live true; apply will set the declared value",
+        ],
+        change: 'updated label "legacy"',
+      },
+    ]);
+  });
+
+  test("a declared archived_at equal to the live one (a reported key riding through) draws the reported note alone: no phantom, no update", async () => {
+    const archivedAt = "2026-01-01T00:00:00Z";
+    const api = new MockApi({
+      [LIST]: {
+        data: [{ name: "legacy", color: "cccccc", description: null, archived_at: archivedAt }],
+      },
+    });
+    const result = await plan(api, [
+      { name: "legacy", color: "cccccc", archived_at: archivedAt } as never,
+    ]);
+    expect(result).toEqual({
+      ops: [],
+      notes: [
+        'labels[legacy]: "archived_at" is a value GitHub reports, not a setting it accepts ' +
+          "(the GET returns it, neither the POST nor the PATCH takes it), so a declared value that " +
+          "differs from the live one drifts on every check and its update re-runs on every apply " +
+          "without converging; remove it from the settings file",
+      ],
+      drift: [],
+    });
+  });
+
   test("a matching label plans nothing: color case and '#' fold, and a live null description reads as empty", async () => {
     const api = new MockApi({ [LIST]: { data: liveLabels } });
     const result = await plan(api, {
@@ -114,7 +211,9 @@ describe("labels", () => {
 
   test("executing an update addresses the live name, url-encoded", async () => {
     const api = new MockApi({
-      [LIST]: { data: [{ name: "autorelease: pending", color: "ededed", description: "x" }] },
+      [LIST]: {
+        data: [{ name: "autorelease: pending", color: "ededed", description: "x" }],
+      },
     }).allowMutations("PATCH /repos/o/r/labels/*");
     const planned = await plan(api, [{ name: "autorelease: pending", color: "ffffff" }]);
     const execution = await executePlan(planned, labelsSection, api, REPO, {

@@ -1,0 +1,30 @@
+name: labels-archive-apply-converges
+description: >-
+  A live active label declared `archived: true` is archived through the one PATCH GitHub takes
+  the key on; nothing is created or deleted. The check rerun reads the archived label back as
+  `archived: true` and converges.
+settings:
+  labels:
+    - name: legacy
+      color: cccccc
+      archived: true
+live_state:
+  labels:
+    - name: legacy
+      color: cccccc
+      description: null
+inputs:
+  mode: apply
+expect:
+  exit_code: 0
+  result: applied
+  outcomes:
+    labels: applied
+  mutations:
+    - PATCH /repos/{repo}/labels/legacy
+  never:
+    - POST /repos/{repo}/labels
+    - DELETE /repos/{repo}/labels
+  stdout_contains:
+    - 'labels: updated label "legacy"'
+  fixpoint: converges

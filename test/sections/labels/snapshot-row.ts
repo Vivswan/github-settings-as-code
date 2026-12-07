@@ -7,6 +7,7 @@ export const row: Row = {
     labels: [
       { name: "bug", color: "d73a4a", description: "Something is broken" },
       { name: "docs", color: "0075CA" },
+      { name: "legacy", color: "cccccc", archived_at: "2026-01-01T00:00:00Z" },
     ],
   },
   expected: {
@@ -16,6 +17,8 @@ export const row: Row = {
         { name: "bug", color: "d73a4a", description: "Something is broken" },
         // The mock completes the seed with GitHub's null description, which the file spells "".
         { name: "docs", color: "0075ca", description: "" },
+        // archived reads off archived_at; an active label (the two above) carries no archived key.
+        { name: "legacy", color: "cccccc", description: "", archived: true },
       ],
     },
     notes: [],

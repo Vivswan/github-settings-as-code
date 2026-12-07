@@ -23,8 +23,11 @@ import {
 } from "../../../src/sections/branches/schema.js";
 import { CustomPropertyConfig } from "../../../src/sections/custom_properties/schema.js";
 import { InteractionLimitsConfig } from "../../../src/sections/interaction_limits/schema.js";
+import { SECTIONS } from "../../../src/sections/registry.js";
 import { UPDATABLE_KEYS } from "../../../src/sections/secret_scanning_custom_patterns/index.js";
+import { type ErasedDecl, updateRole } from "../../../src/sections/shared/list/decl.js";
 import { DEFAULT_ROLE, ROLE_FOR_PERMISSION } from "../../../src/sections/shared/roles.js";
+import { schemaNode } from "../../../src/sections/shared/schema-node.js";
 import { GET_ONLY_KEYS as SETUP_GET_ONLY_KEYS } from "../../../src/sections/shared/setup-schema.js";
 import { INTERACTION_EXPIRES, SECRET_SCANNING_UPDATABLE_KEYS } from "../mock/support.js";
 import { loadSpec } from "./validate.js";
@@ -60,7 +63,7 @@ function defined<T>(value: T | undefined, what: string): T {
   return value as T;
 }
 
-function requestBody(path: string, method: "put" | "patch"): SchemaNode {
+function requestBody(path: string, method: "put" | "patch" | "post"): SchemaNode {
   const operation = loadSpec().paths[path]?.[method];
   return defined(
     operation?.requestBody?.content?.["application/json"]?.schema as SchemaNode | undefined,
@@ -101,6 +104,13 @@ const documentedShape = (node: SchemaNode): Shape => ({
 const jsonSchema = (schema: z.ZodType): SchemaNode =>
   z.toJSONSchema(schema, { io: "input" }) as SchemaNode;
 
+/** The top-level keys of an entry shape, off its zod object. */
+function entryKeys(schema: z.ZodType): string[] {
+  const node = schemaNode(schema);
+  expect(node.kind, "the entry shape is an object").toBe("object");
+  return node.kind === "object" ? sorted(Object.keys(node.shape)) : [];
+}
+
 const labels = (node: SchemaNode): string[] =>
   node.anyOf?.flatMap(labels) ??
   node.oneOf?.flatMap(labels) ??
@@ -124,6 +134,43 @@ const protectionPut = () => requestBody(PROTECTION, "put");
 const protectionGet = () => getResponse(PROTECTION);
 const putBooleans = () =>
   Object.entries(protectionPut().properties ?? {}).filter(([, node]) => node.type === "boolean");
+
+/**
+ * One row per list section with an update route: the update body's keys the create body lacks, among those the
+ * entry shape declares and less the rename key, are exactly what `updateOnly` carries. A declared one left out
+ * would ride the POST, which does not take it: ignored or refused, it never converges on the first apply.
+ */
+function updateOnlyRows(): Record<string, Row> {
+  const rows: Record<string, Row> = {};
+  for (const module of SECTIONS) {
+    if (!("decl" in module)) {
+      continue;
+    }
+    const { decl } = module as { decl: ErasedDecl<string> };
+    const update = updateRole(decl.endpoints);
+    if (update === undefined) {
+      continue;
+    }
+    const [updateMethod, updatePath] = update.route.split(" ") as [string, string];
+    const createPath = decl.endpoints.create.route.split(" ")[1] as string;
+    rows[
+      `${decl.key}: an update-only key the entry shape declares that updateOnly does not carry, or one it carries that the create takes`
+    ] = {
+      relation: "equals",
+      ours: () => sorted(Object.keys(decl.updateOnly ?? {})),
+      descriptor: () => {
+        const declared = entryKeys(decl.entry);
+        const updateKeys = properties(
+          requestBody(updatePath, updateMethod.toLowerCase() as "put" | "patch"),
+        );
+        return difference(updateKeys, properties(requestBody(createPath, "post"))).filter(
+          (key) => declared.includes(key) && key !== decl.identity.renameKey,
+        );
+      },
+    };
+  }
+  return rows;
+}
 
 const StatusChecks = BranchProtectionConfig.shape.required_status_checks.unwrap().unwrap();
 const Reviews = BranchProtectionConfig.shape.required_pull_request_reviews.unwrap().unwrap();
@@ -185,6 +232,7 @@ function reviewActorHolderRow(
 }
 
 const ROWS: Readonly<Record<string, Row>> = {
+  ...updateOnlyRows(),
   "actions.oidc_customization_sub: a key the OIDC template PUT takes that the discriminated union does not route":
     {
       relation: "equals",

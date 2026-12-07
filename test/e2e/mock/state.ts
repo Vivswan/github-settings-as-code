@@ -551,7 +551,9 @@ function completeListItem(
   slug: string,
   siblings: readonly Json[],
 ): Json {
-  const item = { ...spec.defaults, ...seed };
+  const item: Json = { ...spec.defaults, ...seed };
+  // A seed spelled as a write (a label's archived, the fuzz witness's copy of the write) lands as a created one would.
+  spec.effects?.(item, seed);
   return { ...item, ...spec.owned(id, slug, item, siblings) };
 }
 

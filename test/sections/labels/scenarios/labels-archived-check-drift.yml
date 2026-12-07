@@ -1,0 +1,36 @@
+name: labels-archived-check-drift
+description: >-
+  Check mode names the archived state as drift: a live archived label declared active, and a
+  missing label declared archived, whose line says the POST cannot set the key and apply sets it
+  right after the create. Nothing is written.
+settings:
+  labels:
+    - name: legacy
+      color: cccccc
+      archived: false
+    - name: sunset
+      color: bbbbbb
+      archived: true
+live_state:
+  labels:
+    - name: legacy
+      color: cccccc
+      description: null
+      archived_at: 2026-01-01T00:00:00Z
+      archived_by:
+        { login: e2e-archiver, id: 1, node_id: MDQ6VXNlcjE=, type: User, site_admin: false }
+inputs:
+  mode: check
+expect:
+  exit_code: 1
+  result: drift
+  outcomes:
+    labels: drift
+  never:
+    - POST /
+    - PATCH /
+    - DELETE /
+  stdout_contains:
+    - "labels[legacy].archived: declared false != live true; apply will set the declared value"
+    - "labels[sunset]: missing - declared in the settings file but not on the repo; apply will create it"
+    - "labels[sunset].archived: declared true, which the POST does not take; apply will set it right after the create"

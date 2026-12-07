@@ -235,3 +235,21 @@ export function updateBody(decl: ErasedDecl<string>, write: Fields): Fields {
   const { [field]: _name, ...rest } = write;
   return { [renameKey]: nameOf(write, field), ...rest };
 }
+
+// --- Update-only keys -------------------------------------------------------
+
+/** The update-only keys (`updateOnly` in decl.ts) `record` holds at the value a fresh item has (a scalar, by FreshValue). */
+export function updateOnlyAtFresh(decl: ErasedDecl<string>, record: Fields): string[] {
+  return Object.entries(decl.updateOnly ?? {})
+    .filter(([key, fresh]) => Object.hasOwn(record, key) && record[key] === fresh)
+    .map(([key]) => key);
+}
+
+/** The update-only keys `record` holds at another value, with those values: what no create can set. */
+export function updateOnlyBeyondFresh(decl: ErasedDecl<string>, record: Fields): Fields {
+  return Object.fromEntries(
+    Object.entries(decl.updateOnly ?? {})
+      .filter(([key, fresh]) => Object.hasOwn(record, key) && record[key] !== fresh)
+      .map(([key]) => [key, record[key]]),
+  );
+}

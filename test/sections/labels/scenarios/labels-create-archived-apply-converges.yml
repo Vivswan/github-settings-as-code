@@ -1,0 +1,34 @@
+name: labels-create-archived-apply-converges
+description: >-
+  A missing label declared `archived: true` takes two writes in one run: the POST, which does not
+  take the key, then the PATCH that archives the new label. Check mode names both steps. A missing
+  label declared `archived: false` takes the POST alone, since a fresh label is active already.
+settings:
+  labels:
+    - name: legacy
+      color: cccccc
+      archived: true
+    - name: fresh
+      color: eeeeee
+      archived: false
+live_state:
+  labels: []
+inputs:
+  mode: apply
+expect:
+  exit_code: 0
+  result: applied
+  outcomes:
+    labels: applied
+  mutations:
+    - POST /repos/{repo}/labels
+    - PATCH /repos/{repo}/labels/legacy
+    - POST /repos/{repo}/labels
+  never:
+    - PATCH /repos/{repo}/labels/fresh
+    - DELETE /repos/{repo}/labels
+  stdout_contains:
+    - 'labels: created label "legacy"'
+    - 'labels: updated label "legacy" (archived, which the POST does not take)'
+    - 'labels: created label "fresh"'
+  fixpoint: converges

@@ -2,8 +2,8 @@ name: labels-snapshot-roundtrip
 description: >-
   mode: snapshot reads the live labels back into snapshot.yml and writes nothing to GitHub. Every
   live label reads back with its color lower-cased and GitHub's null description spelled as the
-  empty string the file takes. The written file, fed back to a check run against the same state,
-  reads clean.
+  empty string the file takes; an archived label carries `archived: true`, an active one no
+  `archived` key. The written file, fed back to a check run against the same state, reads clean.
 settings: {}
 live_state:
   labels:
@@ -12,6 +12,11 @@ live_state:
       description: Something is broken
     - name: docs
       color: 0075CA
+    - name: legacy
+      color: cccccc
+      archived_at: 2026-01-01T00:00:00Z
+      archived_by:
+        { login: e2e-archiver, id: 1, node_id: MDQ6VXNlcjE=, type: User, site_admin: false }
 inputs:
   mode: snapshot
   snapshot_file: snapshot.yml
@@ -31,6 +36,10 @@ expect:
         - name: docs
           color: 0075ca
           description: ""
+        - name: legacy
+          color: cccccc
+          description: ""
+          archived: true
   never:
     - POST /
     - PATCH /

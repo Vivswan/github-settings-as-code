@@ -65,6 +65,7 @@ import {
   secretFacet,
   UPDATE_REMEDIES,
   updateBody,
+  updateOnlyBeyondFresh,
   valueAt,
   withoutPaths,
 } from "./write.js";
@@ -330,23 +331,69 @@ function facetDrift(
   return facetOr(secrets.length === 0 ? null : secretFacet(decl, label, secrets), lines);
 }
 
-/** The create of an entry no live item matches. */
-function createOp<Key extends string>(
+/**
+ * The update right after a create, carrying the update-only keys (`updateOnly` in decl.ts) the write holds at a
+ * value other than the fresh one; none when it holds none. The write is the converged item (toWrite's contract),
+ * so it addresses the op as the live item would.
+ */
+function afterCreateOps<Key extends string>(
   planning: Planning<Key>,
   entry: DeclaredWrite<Key>,
   label: string,
-): Op {
+): Op[] {
+  const { decl, wire } = planning;
+  const { write, name } = entry;
+  const beyond = updateOnlyBeyondFresh(decl, wire(write));
+  const keys = Object.keys(beyond);
+  if (keys.length === 0) {
+    return [];
+  }
+
+  const params = decl.address(write);
+  for (const [param, value] of Object.entries(params)) {
+    if (value === undefined) {
+      throw new Error(
+        `BUG: ${decl.key} declares update-only keys, but its address reads "${param}" off a live item alone, so the update after a create cannot be addressed`,
+      );
+    }
+  }
+
+  const create = endpointMethod(decl.endpoints.create.route);
+  return [
+    {
+      role: "update",
+      params,
+      payload: plainData(beyond),
+      describe: `updating ${decl.noun} "${name}" right after its create`,
+      drift: keys.map(
+        (key) =>
+          `${label}.${key}: declared ${JSON.stringify(beyond[key])}, which the ${create} does not take; apply will set it right after the create`,
+      ),
+      change: `updated ${decl.noun} "${name}" (${keys.join(", ")}, which the ${create} does not take)`,
+    },
+  ];
+}
+
+/** The create of an entry no live item matches, less the update-only keys the create does not take, and the update that sets those. */
+function createOps<Key extends string>(
+  planning: Planning<Key>,
+  entry: DeclaredWrite<Key>,
+  label: string,
+): Op[] {
   const { decl, wire } = planning;
   const { write, name } = entry;
   const secrets = declaredSecrets(decl, write);
-  const wired = wire(write);
-  return {
-    role: "create",
-    payload: bodyOf(wired, secrets),
-    describe: `creating ${decl.noun} "${name}"`,
-    drift: facetDrift(decl, label, secrets, [missingDrift(label)]),
-    change: `created ${decl.noun} "${name}"`,
-  };
+  const wired = withoutPaths(wire(write), Object.keys(decl.updateOnly ?? {}));
+  return [
+    {
+      role: "create",
+      payload: bodyOf(wired, secrets),
+      describe: `creating ${decl.noun} "${name}"`,
+      drift: facetDrift(decl, label, secrets, [missingDrift(label)]),
+      change: `created ${decl.noun} "${name}"`,
+    },
+    ...afterCreateOps(planning, entry, label),
+  ];
 }
 
 /**
@@ -543,7 +590,7 @@ async function entryGroup<Key extends string>(
   const existing = matched.value;
   const reported = reportedNotes(planning, entry, label);
   if (existing === undefined) {
-    return ok({ ops: [createOp(planning, entry, label)], notes: reported });
+    return ok({ ops: createOps(planning, entry, label), notes: reported });
   }
   const compared = await compareWithLive(planning, ctx, entry, existing, label);
   if (compared.isErr()) {
