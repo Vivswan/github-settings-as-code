@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.0](https://github.com/Vivswan/github-settings-as-code/compare/source-v3.1.0...source-v3.2.0) (2026-12-08)
+
+
+### Features
+
+* **labels:** archive and unarchive labels with the archived key ([#689](https://github.com/Vivswan/github-settings-as-code/issues/689)) ([fc3998f](https://github.com/Vivswan/github-settings-as-code/commit/fc3998fb620603a684a0a5feb3a1a8575971bf6d))
+
+
+### Bug Fixes
+
+* **labels:** register archived_at and archived_by as reported keys on @octokit/openapi-types 30 ([#687](https://github.com/Vivswan/github-settings-as-code/issues/687)) ([60f29f2](https://github.com/Vivswan/github-settings-as-code/commit/60f29f2d6abac6314ddb7cd1f630df86589b32aa))
+
 ## [3.1.0](https://github.com/Vivswan/github-settings-as-code/compare/source-v3.0.1...source-v3.1.0) (2026-12-04)
 
 
