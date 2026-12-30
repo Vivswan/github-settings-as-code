@@ -98,8 +98,8 @@ describe("the build:check runner", () => {
     return execFileSync("git", args, { cwd, encoding: "utf8" });
   }
 
-  /** The runner's exit code and everything it printed on either stream. */
-  function runner(cwd: string): { status: number; printed: string } {
+  /** The runner's exit code (null when a signal ended it) and everything it printed on either stream. */
+  function runner(cwd: string): { status: number | null; printed: string } {
     const run = Bun.spawnSync([process.execPath, ".github/scripts/generated.ts"], {
       cwd,
       stdout: "pipe",

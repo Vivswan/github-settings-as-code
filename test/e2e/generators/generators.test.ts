@@ -343,8 +343,8 @@ function expectNoDirectiveReaches(merged: Json): void {
 }
 
 describe("forEachSeed", () => {
-  test("the aggregate sees the fixed seeds alone, or a fresh seed decides a surfaces-across-seeds assertion by luck", () => {
-    forEachSeed(
+  test("the aggregate sees the fixed seeds alone, or a fresh seed decides a surfaces-across-seeds assertion by luck", async () => {
+    await forEachSeed(
       [3, 1, 2],
       (seed) => seed,
       (seen) => {
@@ -355,9 +355,9 @@ describe("forEachSeed", () => {
 });
 
 describe("three-way drift detection", () => {
-  test("every generated section doc passes schema, validateSettingsDoc, and its zod shape", () => {
+  test("every generated section doc passes schema, validateSettingsDoc, and its zod shape", async () => {
     for (const key of SECTION_KEYS) {
-      forEachSeed(seedsBelow(200), (i) => {
+      await forEachSeed(seedsBelow(200), (i) => {
         const offenders = driftOffenders(key, i);
         expect(
           offenders,
@@ -374,8 +374,8 @@ describe("three-way drift detection", () => {
 });
 
 describe("generator couplings and pools", () => {
-  test("actions keeps selected_actions coupled to allowed_actions selected", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("actions keeps selected_actions coupled to allowed_actions selected", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const actions = genSettings(new Rng(i), "actions") as Record<string, unknown>;
       if (actions.selected_actions !== undefined) {
         expect(actions.allowed_actions).toBe("selected");
@@ -383,8 +383,8 @@ describe("generator couplings and pools", () => {
     });
   });
 
-  test("branches protection payloads only use known keys, wildcards only translated ones", () => {
-    forEachSeed(seedsBelow(200), branchDraws, (seen) => {
+  test("branches protection payloads only use known keys, wildcards only translated ones", async () => {
+    await forEachSeed(seedsBelow(200), branchDraws, (seen) => {
       const draws = seen.flat();
       expect(draws).toContain("signatures");
       expect(draws).toContain("wildcards");
@@ -393,16 +393,16 @@ describe("generator couplings and pools", () => {
     });
   });
 
-  test("labels never collide on name identities", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("labels never collide on name identities", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const labels = genSettings(new Rng(i), "labels") as Array<{ name: string }>;
       const names = labels.map((l) => l.name.toLowerCase());
       expect(new Set(names).size).toBe(names.length);
     });
   });
 
-  test("hostile names surface across seeds", () => {
-    forEachSeed(
+  test("hostile names surface across seeds", async () => {
+    await forEachSeed(
       seedsBelow(100),
       (i) =>
         /pipe|quote|percent|space|unicode|éñ|slash|hash/.test(
@@ -414,7 +414,7 @@ describe("generator couplings and pools", () => {
     );
   });
 
-  test("the knobbed non-witness sections emit both forms, every policy included", () => {
+  test("the knobbed non-witness sections emit both forms, every policy included", async () => {
     // The witness sections stay plain (the oracle refines from the witness alone); the others must draw every form across seeds.
     for (const key of ["collaborators", "rulesets", "webhooks"] as const) {
       const drawForm = (i: number): string => {
@@ -426,7 +426,7 @@ describe("generator couplings and pools", () => {
         expect(Array.isArray(wrapper.entries)).toBe(true);
         return wrapper[UNDECLARED_KEY] ?? "(omitted)";
       };
-      forEachSeed(seedsBelow(400), drawForm, (forms) => {
+      await forEachSeed(seedsBelow(400), drawForm, (forms) => {
         for (const form of ["plain", "keep", "delete", "(omitted)"]) {
           expect(forms, `${key} never drew the ${form} form`).toContain(form);
         }
@@ -436,8 +436,8 @@ describe("generator couplings and pools", () => {
 });
 
 describe("genLiveWitness", () => {
-  test("matching labels mirror every field the labels handler diffs", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("matching labels mirror every field the labels handler diffs", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const declared = genSettings(new Rng(i), "labels") as Label[];
       const witness = genLiveWitness(new Rng(i + 500), "labels", declared, "matching");
       expect(witness.kind).toBe("matching");
@@ -456,7 +456,7 @@ describe("genLiveWitness", () => {
     });
   });
 
-  test("witnesses seed the FINAL post-rename state for new_name labels", () => {
+  test("witnesses seed the FINAL post-rename state for new_name labels", async () => {
     // The handler resolves new_name to a final name and reads any other live name as rename drift, so a matching
     // witness seeded at the source name would have the oracle predict clean while the engine PATCHes a rename.
     const declared: Label[] = [
@@ -469,7 +469,7 @@ describe("genLiveWitness", () => {
     expect(matchingLive[0]?.color).toBe("d73a4a");
     expect(matchingLive[0]?.description).toBe("broken");
     expect(matchingLive[1]?.name).toBe("keep");
-    forEachSeed(seedsBelow(50), (i) => {
+    await forEachSeed(seedsBelow(50), (i) => {
       const drift = genLiveWitness(new Rng(i), "labels", declared, "drift-update");
       expect(drift.kind).toBe("drift-update");
       expectOneLabelDivergence(declared, drift.state.labels as Label[]);
@@ -490,8 +490,8 @@ describe("genLiveWitness", () => {
     expect(liveMilestone?.closed_issues).toBe(0);
   });
 
-  test("labels drift-update perturbs exactly one declared field (or the name's case)", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("labels drift-update perturbs exactly one declared field (or the name's case)", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const declared = genSettings(new Rng(i), "labels") as Label[];
       const witness = genLiveWitness(new Rng(i + 500), "labels", declared, "drift-update");
       expect(witness.kind).toBe("drift-update");
@@ -517,8 +517,8 @@ describe("genLiveWitness", () => {
     });
   });
 
-  test("labels extra-undeclared adds exactly one undeclared label over a matching base", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("labels extra-undeclared adds exactly one undeclared label over a matching base", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const declared = genSettings(new Rng(i), "labels") as Label[];
       const witness = genLiveWitness(new Rng(i + 500), "labels", declared, "extra-undeclared");
       expect(witness.kind).toBe("extra-undeclared");
@@ -530,8 +530,8 @@ describe("genLiveWitness", () => {
     });
   });
 
-  test("matching milestones mirror every declared field, due_on included", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("matching milestones mirror every declared field, due_on included", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const declared = genSettings(new Rng(i), "milestones") as Milestone[];
       const witness = genLiveWitness(new Rng(i + 500), "milestones", declared, "matching");
       expect(witness.kind).toBe("matching");
@@ -556,7 +556,7 @@ describe("genLiveWitness", () => {
     });
   });
 
-  test("milestones drift-update perturbs one declared field, or degrades to matching", () => {
+  test("milestones drift-update perturbs one declared field, or degrades to matching", async () => {
     const witnessKind = (i: number): LiveWitnessKind => {
       const declared = genSettings(new Rng(i), "milestones") as Milestone[];
       const witness = genLiveWitness(new Rng(i + 500), "milestones", declared, "drift-update");
@@ -584,7 +584,7 @@ describe("genLiveWitness", () => {
       }
       return witness.kind;
     };
-    forEachSeed(seedsBelow(200), witnessKind, (kinds) => {
+    await forEachSeed(seedsBelow(200), witnessKind, (kinds) => {
       expect(kinds).toContain("drift-update");
     });
   });
@@ -595,12 +595,12 @@ describe("genLiveWitness", () => {
     ).toThrow();
   });
 
-  test("witness sentinels stay disjoint from every generator pool, for every witness section and kind", () => {
+  test("witness sentinels stay disjoint from every generator pool, for every witness section and kind", async () => {
     // The builders throw (assertSentinelDisjoint) on a collision, so building every kind over many seeds is the
     // assertion; the collision test below is its negative control.
     for (const key of WITNESS_SECTIONS) {
       for (const kind of WITNESS_KINDS[key]) {
-        forEachSeed(seedsBelow(300), (i) => {
+        await forEachSeed(seedsBelow(300), (i) => {
           const declared = genSettings(new Rng(i), key);
           expect(() => genLiveWitness(new Rng(i + 500), key, declared, kind)).not.toThrow();
         });
@@ -655,9 +655,9 @@ describe("SECTION_PRIMARY_READ", () => {
 describe("genInvalidSettings", () => {
   const CATALOG_SEEDS = seedsBelow(200).map((i) => i * 13 + 1);
 
-  test("every catalog case is rejected and the error names its token", () => {
+  test("every catalog case is rejected and the error names its token", async () => {
     for (const { name, build } of INVALID_SETTINGS_CASES) {
-      forEachSeed(CATALOG_SEEDS.slice(0, 25), (seed) => {
+      await forEachSeed(CATALOG_SEEDS.slice(0, 25), (seed) => {
         const { doc, offendingToken } = build(new Rng(seed));
         const verdict = validateSettingsDoc(doc, "settings.yml", SectionSelection.ALL, silentIo());
         if (verdict.isOk()) {
@@ -673,7 +673,7 @@ describe("genInvalidSettings", () => {
     }
   });
 
-  test("no token is satisfied by a rejection that names only other keys", () => {
+  test("no token is satisfied by a rejection that names only other keys", async () => {
     // A token that is a fragment of the error's own boilerplate (the known-sections list, the directive advice)
     // would be found whichever key the run refused, so its case could never fail.
     const decoy = validateSettingsDoc(
@@ -690,17 +690,17 @@ describe("genInvalidSettings", () => {
     ]);
 
     for (const { name, build } of INVALID_SETTINGS_CASES) {
-      forEachSeed(CATALOG_SEEDS, (seed) => {
+      await forEachSeed(CATALOG_SEEDS, (seed) => {
         const { offendingToken } = build(new Rng(seed));
         expect(boilerplate.includes(offendingToken), `${name}: ${offendingToken}`).toBe(false);
       });
     }
   });
 
-  test("draws every catalog case over seeds", () => {
+  test("draws every catalog case over seeds", async () => {
     const catalog = INVALID_SETTINGS_CASES.map((c) => c.name);
     expect(new Set(catalog).size).toBe(catalog.length);
-    forEachSeed(
+    await forEachSeed(
       seedsBelow(400),
       (i) => genInvalidSettings(new Rng(i)).name,
       (drawn) => {
@@ -724,8 +724,8 @@ describe("genInvalidSettings", () => {
 describe("genScenario", () => {
   const KNOWN_MASK_KEYS = new Set<string>(MASK_KEYS);
 
-  test("produces internally consistent, schema-valid scenarios with sound meta", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("produces internally consistent, schema-valid scenarios with sound meta", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { scenario, meta } = genScenario(new Rng(i));
       expect(() => validateAgainstPublishedSchema(scenario.settings)).not.toThrow();
       const declared = new Set(Object.keys(scenario.settings ?? {}) as SectionKey[]);
@@ -748,15 +748,15 @@ describe("genScenario", () => {
     });
   });
 
-  test("honors the sections option", () => {
-    forEachSeed(seedsBelow(30), (i) => {
+  test("honors the sections option", async () => {
+    await forEachSeed(seedsBelow(30), (i) => {
       const { scenario, meta } = genScenario(new Rng(i), { sections: ["labels"] });
       expect(Object.keys(scenario.settings ?? {})).toEqual(["labels"]);
       expect(meta.sections).toEqual(["labels"]);
     });
   });
 
-  test("liveKinds records the seeded witness per section, and every kind surfaces", () => {
+  test("liveKinds records the seeded witness per section, and every kind surfaces", async () => {
     const witnessKinds = (i: number): LiveWitnessKind[] => {
       const kinds: LiveWitnessKind[] = [];
       const { scenario, meta } = genScenario(new Rng(i));
@@ -773,7 +773,7 @@ describe("genScenario", () => {
       }
       return kinds;
     };
-    forEachSeed(seedsBelow(300), witnessKinds, (seen) => {
+    await forEachSeed(seedsBelow(300), witnessKinds, (seen) => {
       const kinds = seen.flat();
       expect(kinds).toContain("matching");
       expect(kinds).toContain("drift-update");
@@ -781,7 +781,7 @@ describe("genScenario", () => {
     });
   });
 
-  test("a personal account's collaborators declare only what its repository grants; an organization's keep maintain", () => {
+  test("a personal account's collaborators declare only what its repository grants; an organization's keep maintain", async () => {
     // The runtime cannot refuse triage or maintain at parse (the owner is unknown until the repository read), so the
     // generator holds the line the mock's grant check draws, or a fully-granted apply on a personal account 422s.
     const ownerDraw = (i: number): string => {
@@ -802,14 +802,14 @@ describe("genScenario", () => {
         ? "organization maintain"
         : "organization";
     };
-    forEachSeed(seedsBelow(300), ownerDraw, (draws) => {
+    await forEachSeed(seedsBelow(300), ownerDraw, (draws) => {
       expect(draws).toContain("personal");
       expect(draws).toContain("organization maintain");
     });
   });
 
-  test("declared branches and workflows are present in live_state so they converge", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("declared branches and workflows are present in live_state so they converge", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { scenario } = genScenario(new Rng(i));
       expectBranchesSeeded(scenario, i);
       expectWorkflowsSeeded(scenario, i);
@@ -818,8 +818,8 @@ describe("genScenario", () => {
 });
 
 describe("genMultiScenario", () => {
-  test("builds 2 to 5 valid targets with exactly one fileless", () => {
-    forEachSeed(seedsBelow(100), (i) => {
+  test("builds 2 to 5 valid targets with exactly one fileless", async () => {
+    await forEachSeed(seedsBelow(100), (i) => {
       const { scenario, meta } = genMultiScenario(new Rng(i));
       expect(() => parseScenario(scenario, `m-${i}`)).not.toThrow();
       expect(meta.repos.length).toBeGreaterThanOrEqual(2);
@@ -829,7 +829,7 @@ describe("genMultiScenario", () => {
     });
   });
 
-  test("a raw-settings target serves settings_raw, opts out of nothing, and plants no canaries", () => {
+  test("a raw-settings target serves settings_raw, opts out of nothing, and plants no canaries", async () => {
     const rawKinds = (i: number): string[] => {
       const raws: string[] = [];
       const { scenario, meta } = genMultiScenario(new Rng(i));
@@ -842,17 +842,17 @@ describe("genMultiScenario", () => {
       }
       return raws;
     };
-    forEachSeed(seedsBelow(400), rawKinds, (seen) => {
+    await forEachSeed(seedsBelow(400), rawKinds, (seen) => {
       const raws = seen.flat();
       expect(raws).toContain("unparseable");
       expect(raws).toContain("non-mapping");
     });
   });
 
-  test("the fileless target runs exactly the defaults' sections; every other target exactly its own", () => {
+  test("the fileless target runs exactly the defaults' sections; every other target exactly its own", async () => {
     // The defaults document is applied whole to the fileless target and never merged into one that has a file, so no
     // normal target's meta gains (or nulls) a section it did not declare itself.
-    forEachSeed(seedsBelow(100), (i) => {
+    await forEachSeed(seedsBelow(100), (i) => {
       const { scenario, meta } = genMultiScenario(new Rng(i));
       expect(meta.defaults).toEqual({
         sections: Object.keys(scenario.defaults_file ?? {}) as SectionKey[],
@@ -870,7 +870,7 @@ describe("genMultiScenario", () => {
     });
   });
 
-  test("the redaction flag follows the mechanical rule per target", () => {
+  test("the redaction flag follows the mechanical rule per target", async () => {
     const redacts = (i: number): boolean => {
       const { scenario, meta } = genMultiScenario(new Rng(i));
       const redact = meta.privateRepos === "redact";
@@ -887,13 +887,13 @@ describe("genMultiScenario", () => {
       expect(scenario.inputs?.private_repos).toBe(meta.privateRepos);
       return redact;
     };
-    forEachSeed(seedsBelow(200), redacts, (seen) => {
+    await forEachSeed(seedsBelow(200), redacts, (seen) => {
       expect(seen).toContain(true);
       expect(seen).toContain(false);
     });
   });
 
-  test("private_report is only a delivering channel under redact, and the input echoes the meta", () => {
+  test("private_report is only a delivering channel under redact, and the input echoes the meta", async () => {
     // The config rejects a delivering channel (issue or artifact) + private-repos: show, so the generator picks them
     // only under redact. The artifact channel alone forwards a report-public-key.
     const channel = (i: number): string => {
@@ -914,16 +914,16 @@ describe("genMultiScenario", () => {
       }
       return meta.privateReport;
     };
-    forEachSeed(seedsBelow(300), channel, (channels) => {
+    await forEachSeed(seedsBelow(300), channel, (channels) => {
       expect(channels).toContain("issue");
       expect(channels).toContain("artifact");
       expect(channels).toContain("none");
     });
   });
 
-  test("a redact run always has at least one redacted target (non-vacuous leak check)", () => {
+  test("a redact run always has at least one redacted target (non-vacuous leak check)", async () => {
     // One non-missing target is forced private under redact, so the forbidden set is never empty.
-    forEachSeed(seedsBelow(300), (i) => {
+    await forEachSeed(seedsBelow(300), (i) => {
       const { meta } = genMultiScenario(new Rng(i));
       if (meta.privateRepos !== "redact") {
         return;
@@ -932,11 +932,11 @@ describe("genMultiScenario", () => {
     });
   });
 
-  test("the forced-private target is fully granted so its canary provably flows", () => {
+  test("the forced-private target is fully granted so its canary provably flows", async () => {
     // Under apply + fail a single denied section read preflight-aborts the whole target and renders nothing, so the
     // forced-private leak target clears its mask. Other private targets keep random masks, so at LEAST one redacted
     // target must be fully granted (the forced one).
-    forEachSeed(seedsBelow(300), (i) => {
+    await forEachSeed(seedsBelow(300), (i) => {
       const { scenario, meta } = genMultiScenario(new Rng(i));
       if (meta.privateRepos !== "redact") {
         return;
@@ -952,7 +952,7 @@ describe("genMultiScenario", () => {
     });
   });
 
-  test("redacted targets carry unique canaries planted into their settings and live state", () => {
+  test("redacted targets carry unique canaries planted into their settings and live state", async () => {
     const plantsCanary = (i: number): boolean => {
       let planted = false;
       const { scenario, meta } = genMultiScenario(new Rng(i));
@@ -971,16 +971,16 @@ describe("genMultiScenario", () => {
       }
       return planted;
     };
-    forEachSeed(seedsBelow(200), plantsCanary, (seen) => {
+    await forEachSeed(seedsBelow(200), plantsCanary, (seen) => {
       expect(seen).toContain(true);
     });
   });
 });
 
 describe("genDiscoveryScenario", () => {
-  test("every pool carries at least one non-public repo (non-vacuous leak check)", () => {
+  test("every pool carries at least one non-public repo (non-vacuous leak check)", async () => {
     // Discovery always runs under redact; an all-public pool would hand the leak invariant an empty forbidden set.
-    forEachSeed(seedsBelow(300), (i) => {
+    await forEachSeed(seedsBelow(300), (i) => {
       const { meta } = genDiscoveryScenario(new Rng(i));
       expect(meta.privateRepos).toBe("redact");
       expect(meta.pool.some((r) => (r.visibility ?? "public") !== "public")).toBe(true);
@@ -1004,16 +1004,16 @@ describe("seed determinism (byte-equal JSON)", () => {
 });
 
 describe("battery forces (constructed eligibility, never rejection-sampled)", () => {
-  test("issue-report force always yields the delivering issue channel", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("issue-report force always yields the delivering issue channel", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { meta } = genMultiScenario(new Rng(i), "issue-report");
       expect(meta.privateRepos).toBe("redact");
       expect(meta.privateReport).toBe("issue");
     });
   });
 
-  test("idempotence-eligible force pins apply, none-channel, no raw, empty masks", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("idempotence-eligible force pins apply, none-channel, no raw, empty masks", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { scenario, meta } = genMultiScenario(new Rng(i), "idempotence-eligible");
       expect(meta.mode).toBe("apply");
       expect(meta.privateReport).toBe("none");
@@ -1028,8 +1028,8 @@ describe("battery forces (constructed eligibility, never rejection-sampled)", ()
     });
   });
 
-  test("plain-first-target force keeps index 0 fault-victim-eligible", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("plain-first-target force keeps index 0 fault-victim-eligible", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { meta } = genMultiScenario(new Rng(i), "plain-first-target");
       expect(meta.privateRepos).toBe("show");
       const first = meta.repos[0];
@@ -1041,8 +1041,8 @@ describe("battery forces (constructed eligibility, never rejection-sampled)", ()
     });
   });
 
-  test("converges force always yields a non-empty kept set", () => {
-    forEachSeed(seedsBelow(200), (i) => {
+  test("converges force always yields a non-empty kept set", async () => {
+    await forEachSeed(seedsBelow(200), (i) => {
       const { scenario, meta } = genDiscoveryScenario(new Rng(i), "converges");
       expect(predictDiscovery(meta.pool, meta.filters).length).toBeGreaterThan(0);
       expect(scenario.discovery?.inputs).toEqual({});
@@ -1051,7 +1051,7 @@ describe("battery forces (constructed eligibility, never rejection-sampled)", ()
 });
 
 describe("dead-corner knobs", () => {
-  test("code scanning declares each optional field within its schema enum, runner_label only when labeled", () => {
+  test("code scanning declares each optional field within its schema enum, runner_label only when labeled", async () => {
     const optionalFields = (i: number): string[] => {
       const fields: string[] = [];
       const cfg = genSettings(new Rng(i), "code_scanning_default_setup") as Record<string, unknown>;
@@ -1071,15 +1071,15 @@ describe("dead-corner knobs", () => {
       }
       return fields;
     };
-    forEachSeed(seedsBelow(300), optionalFields, (seen) => {
+    await forEachSeed(seedsBelow(300), optionalFields, (seen) => {
       const fields = seen.flat();
       expect(fields).toContain("threat_model");
       expect(fields).toContain("runner_label");
     });
   });
 
-  test("every denial style surfaces across seeds, 404 included", () => {
-    forEachSeed(
+  test("every denial style surfaces across seeds, 404 included", async () => {
+    await forEachSeed(
       seedsBelow(300),
       (i) => genScenario(new Rng(i)).meta.denialStyle,
       (styles) => {
@@ -1090,8 +1090,8 @@ describe("dead-corner knobs", () => {
     );
   });
 
-  test("the excluded outcome is reachable: allowlists surface across seeds", () => {
-    forEachSeed(
+  test("the excluded outcome is reachable: allowlists surface across seeds", async () => {
+    await forEachSeed(
       seedsBelow(300),
       (i) => genScenario(new Rng(i)).meta.onlySections !== undefined,
       (allowlisted) => {
@@ -1100,7 +1100,7 @@ describe("dead-corner knobs", () => {
     );
   });
 
-  test("the multi global mask varies ONLY org_members, and rides token_permissions", () => {
+  test("the multi global mask varies ONLY org_members, and rides token_permissions", async () => {
     const hasGlobalMask = (i: number): boolean => {
       const { scenario, meta } = genMultiScenario(new Rng(i));
       const global = scenario.token_permissions;
@@ -1115,12 +1115,12 @@ describe("dead-corner knobs", () => {
       }
       return global !== undefined;
     };
-    forEachSeed(seedsBelow(300), hasGlobalMask, (seen) => {
+    await forEachSeed(seedsBelow(300), hasGlobalMask, (seen) => {
       expect(seen).toContain(true);
     });
   });
 
-  test("a globally denied org gate strips org-gated sections from the forced-private canary target", () => {
+  test("a globally denied org gate strips org-gated sections from the forced-private canary target", async () => {
     // teams under org_members: none is denied whatever the per-slug mask says, so the canary target drops it; otherwise
     // a preflight abort eats the canary and the counterfactual reads vacuous.
     //   forced target  -> carries the guarantee, so the pin addresses forcedPrivateSlug
@@ -1140,13 +1140,13 @@ describe("dead-corner knobs", () => {
       }
       return true;
     };
-    forEachSeed(seedsBelow(600), hasShape, (seen) => {
+    await forEachSeed(seedsBelow(600), hasShape, (seen) => {
       expect(seen).toContain(true);
     });
   });
 
-  test("a GHES base prefix surfaces occasionally on both generators", () => {
-    forEachSeed(
+  test("a GHES base prefix surfaces occasionally on both generators", async () => {
+    await forEachSeed(
       seedsBelow(300),
       (i) => ({
         single: genScenario(new Rng(i)).scenario.base_prefix === "/api/v3",
@@ -1167,8 +1167,8 @@ describe("genMergeScenario", () => {
 
   test(
     "produces schema-valid mode: render scenarios whose layers the runner files in meta order",
-    () => {
-      forEachSeed(SEEDS, (seed) => {
+    async () => {
+      await forEachSeed(SEEDS, (seed) => {
         const { scenario, meta } = genMergeScenario(new Rng(seed));
         expect(() => parseScenario(scenario, `seed-${seed}`)).not.toThrow();
         expect(scenario.inputs?.mode).toBe("render");
@@ -1192,7 +1192,7 @@ describe("genMergeScenario", () => {
 
   test(
     "the oracle's boundary read agrees with the generator's refusal intent, layer by layer",
-    () => {
+    async () => {
       const refuses = (seed: number): boolean => {
         const { meta } = genMergeScenario(new Rng(seed));
         const prediction = predictMerge(meta);
@@ -1208,7 +1208,7 @@ describe("genMergeScenario", () => {
         });
         return true;
       };
-      forEachSeed(SEEDS, refuses, (seen) => {
+      await forEachSeed(SEEDS, refuses, (seen) => {
         expect(seen.filter((refused) => refused).length).toBeGreaterThan(20);
       });
     },
@@ -1217,7 +1217,7 @@ describe("genMergeScenario", () => {
 
   test(
     "a predicted merged document is valid and survives the YAML round trip the runner compares through",
-    () => {
+    async () => {
       const merges = (seed: number): boolean => {
         const { meta } = genMergeScenario(new Rng(seed));
         const prediction = predictMerge(meta);
@@ -1235,7 +1235,7 @@ describe("genMergeScenario", () => {
         expectNoDirectiveReaches(prediction.merged);
         return true;
       };
-      forEachSeed(SEEDS, merges, (seen) => {
+      await forEachSeed(SEEDS, merges, (seen) => {
         expect(seen.filter((merged) => merged).length).toBeGreaterThan(150);
       });
     },
@@ -1244,7 +1244,7 @@ describe("genMergeScenario", () => {
 
   test(
     "every merge feature and every refusal kind surfaces across seeds",
-    () => {
+    async () => {
       const drawn = (seed: number): { features: readonly string[]; refusal?: string } => {
         const { meta } = genMergeScenario(new Rng(seed));
         if (meta.refusal !== undefined) {
@@ -1252,7 +1252,7 @@ describe("genMergeScenario", () => {
         }
         return { features: meta.features, refusal: meta.refusal?.kind };
       };
-      forEachSeed(SEEDS, drawn, (seen) => {
+      await forEachSeed(SEEDS, drawn, (seen) => {
         const features = new Set(seen.flatMap((draw) => draw.features));
         const refusals = new Set(seen.map((draw) => draw.refusal));
         expect(MERGE_FEATURES.filter((feature) => !features.has(feature))).toEqual([]);
@@ -1264,8 +1264,8 @@ describe("genMergeScenario", () => {
 
   test(
     "forces construct their eligibility: a pinned run layering, or the named refusal",
-    () => {
-      forEachSeed(seedsBelow(60), (seed) => {
+    async () => {
+      await forEachSeed(seedsBelow(60), (seed) => {
         for (const layering of LAYERING_DIRECTIVES) {
           const { scenario, meta } = genMergeScenario(new Rng(seed), {
             force: { kind: "valid", layering },
@@ -1288,9 +1288,9 @@ describe("genMergeScenario", () => {
     MERGE_TIMEOUT,
   );
 
-  test("honors the sections option", () => {
+  test("honors the sections option", async () => {
     const pool: SectionKey[] = ["labels", "rulesets", "milestones", "pages"];
-    forEachSeed(seedsBelow(60), (seed) => {
+    await forEachSeed(seedsBelow(60), (seed) => {
       const { meta } = genMergeScenario(new Rng(seed), { sections: pool });
       for (const layer of meta.layers) {
         for (const key of Object.keys(layer.doc)) {

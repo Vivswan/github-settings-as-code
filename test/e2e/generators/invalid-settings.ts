@@ -34,10 +34,7 @@ const RECORD_SECTIONS = [
 
 /** pages and interaction_limits are nullable objects with their own catalog cases; a section unclassified here fails typecheck. */
 type CoveredSection =
-  | ListSection
-  | (typeof RECORD_SECTIONS)[number]
-  | "pages"
-  | "interaction_limits";
+  ListSection | (typeof RECORD_SECTIONS)[number] | "pages" | "interaction_limits";
 type _UnclassifiedSection = MustBeNever<Exclude<SectionKey, CoveredSection>>;
 
 /** The required field each array section's item shape enforces: a string, except webhooks' `config` object. */

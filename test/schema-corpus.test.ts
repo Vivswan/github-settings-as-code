@@ -259,9 +259,9 @@ describe("published schema agrees with the runtime over the corpus", () => {
     ).toEqual([]);
   });
 
-  test("every generated document is accepted by both validators", () => {
+  test("every generated document is accepted by both validators", async () => {
     for (const key of SECTION_KEYS) {
-      forEachSeed(GENERATED_SEEDS, (seed) => {
+      await forEachSeed(GENERATED_SEEDS, (seed) => {
         const { label, doc } = generatedDoc(key, seed);
         expect(verdictOn(label, doc, validate)).toEqual({ kind: "agree" });
       });

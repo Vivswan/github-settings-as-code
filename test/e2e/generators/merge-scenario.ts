@@ -129,8 +129,7 @@ export interface MergeScenarioMeta {
  * every mapping section ONE contribution, so no cross-field rule can trip on a merge of two.
  */
 export type MergeForce =
-  | { kind: "valid"; layering: LayeringDirective }
-  | { kind: "refused"; refusal: MergeRefusalKind };
+  { kind: "valid"; layering: LayeringDirective } | { kind: "refused"; refusal: MergeRefusalKind };
 
 /** The sections whose top-level null is the section's value; on every other section a whole-section null fails validation. */
 const NULLABLE_SECTIONS = ["pages", "interaction_limits"] as const satisfies readonly SectionKey[];

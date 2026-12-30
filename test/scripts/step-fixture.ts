@@ -8,11 +8,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { devNull } from "node:os";
 import { join } from "node:path";
 
-/** What one step run produced; `outputs` is the GITHUB_OUTPUT file's lines. */
+/** What one step run produced; `status` is null when a signal ended the step, and `outputs` is the GITHUB_OUTPUT file's lines. */
 export interface StepResult {
   stdout: string;
   stderr: string;
-  status: number;
+  status: number | null;
   outputs: string[];
 }
 

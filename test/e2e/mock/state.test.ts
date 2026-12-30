@@ -155,7 +155,7 @@ describe("buildState overlay semantics", () => {
     expect(state.nextId).toBeGreaterThan(Math.max(...ids));
   });
 
-  test("every id in a generated scenario's state is distinct, across every minting family", () => {
+  test("every id in a generated scenario's state is distinct, across every minting family", async () => {
     const mintingFamilies = (state: MockState) => [
       ...state.labels,
       ...state.autolinks,
@@ -164,7 +164,7 @@ describe("buildState overlay semantics", () => {
       ...state.invitations,
       ...state.pull_bypass_list,
     ];
-    forEachSeed(seedsBelow(25), (seed) => {
+    await forEachSeed(seedsBelow(25), (seed) => {
       const { scenario } = genScenario(new Rng(seed));
       const state = buildState(scenario.live_state, scenario.owner_kind ?? "org");
       const ids = mintingFamilies(state).map((item) => item.id as number);

@@ -276,10 +276,7 @@ function keyedHandlers<K extends SectionKey, R extends string>(
 }
 
 type SecretsFamilyKey =
-  | "actions_secrets"
-  | "dependabot_secrets"
-  | "codespaces_secrets"
-  | "agents_secrets";
+  "actions_secrets" | "dependabot_secrets" | "codespaces_secrets" | "agents_secrets";
 type SecretDigestsKey<K extends SecretsFamilyKey> = K extends `${infer F}_secrets`
   ? `${F}_secret_digests`
   : never;
@@ -638,8 +635,7 @@ export interface GraphqlErrorReply {
 }
 
 export type GraphqlHandlerResult =
-  | { data: Json; errors?: never }
-  | { errors: readonly GraphqlErrorReply[]; data?: never };
+  { data: Json; errors?: never } | { errors: readonly GraphqlErrorReply[]; data?: never };
 
 export interface GraphqlHandlerContext {
   state: MockState;
