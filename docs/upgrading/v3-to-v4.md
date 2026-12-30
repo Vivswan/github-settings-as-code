@@ -10,7 +10,7 @@ The sixth is for private reports sealed to a hardware plugin's recipient. The 4.
 
 ## 1. A private report sealed to a tagged recipient needs the plugin's newer release
 
-v4 seals a private report to a tagged recipient (`age1tag1...` or `age1tagpq1...`) with age 1.4's v2 stanza. Opening it needs age-plugin-se 0.3.0 or age-plugin-yubikey 0.6.0 or later, and a YubiKey identity file written before 0.6.0 has to be regenerated first. A report sealed to an X25519 (`age1...`) or post-quantum (`age1pq1...`) recipient opens as before.
+v4 seals a private report delivered as an artifact (`private-report: artifact`) to a tagged recipient (`age1tag1...` or `age1tagpq1...`) with age 1.4's v2 stanza. Opening it needs age-plugin-se 0.3.0 or age-plugin-yubikey 0.6.0 or later, and a YubiKey identity file written before 0.6.0 has to be regenerated first. A report sealed to an X25519 (`age1...`) or post-quantum (`age1pq1...`) recipient opens as before, and a report posted to an issue is never sealed.
 
 Fix: upgrade the plugin on every machine that opens reports before the first v4 run, and regenerate a pre-0.6.0 YubiKey identity file ([delivering a private report](../operate/private-repositories.md#delivering-a-private-report) has the command).
 
@@ -94,7 +94,7 @@ Fix: remove the key. `_remove: true` belongs on a keyed entry of a layer ([layer
 
 ## The audit step
 
-1. Upgrade the age plugins on every machine that opens private reports, and regenerate a pre-0.6.0 YubiKey identity file (break 1). The first v4 check already seals its report the new way.
+1. If private reports are artifacts sealed to a tagged recipient, upgrade the age plugins on every machine that opens them, and regenerate a pre-0.6.0 YubiKey identity file (break 1). The first v4 check already seals its report the new way.
 2. Move the pin to `@v4` with `mode: check`. A file with any of the five mistakes is refused before any section is read or written, and the error names the keys (a section's shape errors stop at five, with a count of the rest). v4 validates every section of the file, the ones the `sections` input leaves out included, so a key v3 never reached is named too.
 3. Fix each key the error names, and check again until validation succeeds. A `drift` result after that is the live repository differing from the file ([check mode](../operate/check-mode.md)), to read before you apply.
 4. Switch back to `mode: apply`.
