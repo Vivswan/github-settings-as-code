@@ -147,6 +147,10 @@ age-keygen -o key.txt
 
 `key.txt` holds the secret identity; keep it off GitHub. The command also prints the public recipient (`age1...`), safe to commit: pass it as `report-public-key`. It is required when `private-report` is `artifact` and rejected otherwise; a malformed recipient fails the run at startup.
 
+Any recipient the age library accepts works: the post-quantum hybrid keys `age-keygen` 1.4 prints (`age1pq1...`), the older X25519 keys (`age1...`), and the tagged recipients of hardware plugins (`age1tag1...` and `age1tagpq1...`). A report sealed to a tagged recipient carries age 1.4's v2 stanza (`p256tagv2` or `mlkem768p256tagv2`), so decrypting it needs age-plugin-se 0.3.0 or age-plugin-yubikey 0.6.0 or later.
+
+If your YubiKey identity file predates age-plugin-yubikey 0.6.0, regenerate it with `age-plugin-yubikey --identity --slot SLOT > yubikey-identity.txt` and decrypt with the new file.
+
 To read a report, download the artifact (the browser gives a ZIP to unzip; `gh run download` extracts it) and decrypt it with the identity file:
 
 ```bash
