@@ -24,6 +24,7 @@ The tags up to v2.0.0 point at release commits on `main` from when main still co
 | ---- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | v1   | v2  | [v1 to v2](v1-to-v2.md): the repository rename in `uses:`, and four keys that went from inert to acting                                                                                                                                                         |
 | v2   | v3  | [v2 to v3](v2-to-v3.md): `defaults-file` becomes a fallback, `undeclared` becomes `_undeclared`, layering arrives in `mode: render`, many declarations GitHub would reject fail at parse, and the library gets a documented public entry beside an internal one |
+| v3   | v4  | [v3 to v4](v3-to-v4.md): five settings-file mistakes v3 noted or warned about are refused at parse, and a private report sealed to a hardware plugin's recipient needs the plugin's newer release                                                               |
 
 ## Additions inside a major
 

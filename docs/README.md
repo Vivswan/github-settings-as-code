@@ -65,7 +65,7 @@ The [playbooks](playbooks/README.md) compose the pieces above into end-to-end se
 
 ## upgrading: one guide per major
 
-[Upgrading](upgrading/README.md) explains how the moving tags work and holds one page per major: [v1 to v2](upgrading/v1-to-v2.md) and [v2 to v3](upgrading/v2-to-v3.md), each break as a row with its before, after, and the error the old form now produces.
+[Upgrading](upgrading/README.md) explains how the moving tags work and holds one page per major: [v1 to v2](upgrading/v1-to-v2.md), [v2 to v3](upgrading/v2-to-v3.md), and [v3 to v4](upgrading/v3-to-v4.md), each break with its before, its after, and the error the old form now produces.
 
 ## Where the facts live
 
