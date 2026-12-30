@@ -1,5 +1,5 @@
-# A webhook entry misspells an entry-level key (`actve`) and no live hook has its
-# url. The entry shape passes the key through to the create POST, whose body
+# A webhook entry declares `enabled` (the field is `active`) and no live hook has
+# its url. The entry shape passes the key through to the create POST, whose body
 # GitHub's descriptor closes: the mock answers it as a closed body, 422 naming
 # the key, and the section fails. An unknown key inside an otherwise valid
 # config would pass as sent (a misspelled url fails the URL rule instead).
@@ -9,7 +9,7 @@ settings:
     - config:
         url: https://ci.example.com/hook
         content_type: json
-      actve: false
+      enabled: true
 live_state:
   hooks: []
 inputs:
@@ -22,4 +22,4 @@ expect:
   mutations:
     - POST /repos/{repo}/hooks
   stdout_contains:
-    - '"actve" is not a permitted key'
+    - '"enabled" is not a permitted key'

@@ -31,9 +31,10 @@ coverage:
         id, updated_at, created_at, url, test_url, ping_url, deliveries_url, last_response) is
         refused at parse, naming the key, since no declared value could be applied.
       - >-
-        With no live hook, a misspelled entry-level key rides the create POST, whose body GitHub's
-        descriptor closes, so the create is refused and the section fails with GitHub's answer; an
-        unknown key inside an otherwise valid config passes as sent.
+        With no live hook, an entry-level key the POST does not take (enabled, where the field is
+        active) rides the create POST, whose body GitHub's descriptor closes, so the create is refused
+        and the section fails with GitHub's answer; an unknown key inside an otherwise valid config
+        passes as sent.
       - >-
         insecure_ssl compares number and string spellings as equal (GitHub stores strings); events
         compare as a set.
