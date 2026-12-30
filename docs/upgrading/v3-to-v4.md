@@ -29,7 +29,7 @@ v4   settings.yml has malformed section entries: labels[0].id: id is a value Git
 The same refusal covers every key a section's GET reports and no write takes. Each section's notes on the [coverage](../reference/coverage.md) page name them:
 
 - `labels`, `milestones`, `rulesets`, `webhooks`, `autolinks`, `deploy_keys`: an entry's reported keys, such as `id`, `node_id`, `url`, or a timestamp (the set varies by section)
-- `environments`: an environment's reported keys, and a deployment branch policy pattern's
+- `environments`: an environment's reported keys (`id`, `node_id`, `url`, and the rest of its list), and a deployment branch policy pattern's `id` and `node_id`
 - `actions_variables`, `agents_variables`, an environment's `variables`: `created_at` and `updated_at`
 
 In v3 the label's `id` rode the PATCH and was ignored. A webhook's `id` made the create POST fail while no hook existed yet. A deploy key's `id` deleted and recreated the key on every apply while it differed from the live one.
