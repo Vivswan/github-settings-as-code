@@ -9,8 +9,8 @@ import {
   ForkPrWorkflowsPrivateRepos,
   SelectedActions,
 } from "../../generated/spec-enums.js";
-import { describeValue } from "../../plain-data.js";
-import { open, rule } from "../shared/schema-helpers.js";
+import { describeValue, valueAt } from "../../plain-data.js";
+import { open, refuseReportedKeys, rule } from "../shared/schema-helpers.js";
 
 /** GitHub's rule for an OIDC claim key; the PUT 422s on anything else. */
 const CLAIM_KEY = /^[A-Za-z0-9_]+$/;
@@ -25,19 +25,9 @@ const REPORTED_ONLY: readonly (readonly [readonly string[], string])[] = [
 /** The holder is read off the open() parse output, which is how the refinement sees a key the shape does not declare. */
 function refuseReportedOnly(ctx: z.core.$RefinementCtx, declared: object): void {
   for (const [path, field] of REPORTED_ONLY) {
-    const holder = path.reduce<unknown>(
-      (node, key) =>
-        typeof node === "object" && node !== null ? Reflect.get(node, key) : undefined,
-      declared,
-    );
-    if (typeof holder === "object" && holder !== null && Object.hasOwn(holder, field)) {
-      ctx.addIssue({
-        code: "custom",
-        path: [...path, field],
-        message:
-          `${field} is a value GitHub reports, not a setting it accepts (the GET returns it, the PUT does not take it), ` +
-          "so a declared value could never be applied; remove it from the settings file",
-      });
+    const holder = valueAt(declared, path);
+    if (typeof holder === "object" && holder !== null) {
+      refuseReportedKeys(ctx, holder, [field], "the PUT does not take", path);
     }
   }
 }

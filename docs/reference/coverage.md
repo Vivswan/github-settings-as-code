@@ -84,7 +84,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - Covers name, description, homepage, visibility/private, has_issues, has_wiki, has_projects, has_discussions, the merge-strategy toggles, squash/merge commit title and message, delete_branch_on_merge, allow_update_branch, allow_auto_merge, web_commit_signoff_required, is_template, archived, and default_branch.
 - PATCH /repos/{owner}/{repo} passthrough: documented fields are typed (toggles true or false; description and homepage also null, the API's clear); a field GitHub adds later works day one.
 - GET-only fields, a commit message without its title, and illegal squash pairs are refused at parse: each would drift or 422 every run.
-- private beside a visibility that contradicts it (true with public; false with private or internal) still parses; a run adds a note naming the pair and the fix, to remove one of the two keys.
+- private beside a visibility that contradicts it (true with public; false with private or internal) is refused at parse, naming the pair and the fix, to remove one of the two keys.
 - Check diffs the declared keys against GET /repos; snapshot reads back the PATCH fields, topics, toggles, and GraphQL keys (docs/operate/snapshot.md).
 
 **security_and_analysis** (`repository`)
@@ -93,7 +93,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - Nested in the same PATCH, closed to the sub-keys the PATCH accepts (GitHub 422s any other): each feature is {status: enabled/disabled}, delegated-bypass reviewers are {reviewer_id, reviewer_type: TEAM/ROLE, mode: ALWAYS/EXEMPT}, and the GET-only dependabot_security_updates points at enable_automated_security_fixes.
 - secret_scanning_validity_checks nests here too (documented in the GHEC flavor of the spec).
 - The GET echoes all of it, so check verifies it.
-- security_and_analysis: null still parses; a run adds a note naming the key and the fix, to write each feature's status or remove the key, since the null names no feature to turn off.
+- security_and_analysis: null is refused at parse, since the null names no feature to turn off; the error says to write a mapping of its fields.
 
 **Forking policy** (`repository`)
 
@@ -150,7 +150,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 
 - Full CRUD on /repos/{owner}/{repo}/labels: upsert by name, rename via new_name (Probot parity).
 - Undeclared labels are DELETED loudly by default; the wrapped `_undeclared: keep` form keeps them, each surfaced as a note.
-- A declared key the GET reports and neither the POST nor the PATCH takes (id, node_id, url, default, archived_at, archived_by) draws a note in check and in apply, whatever its value and with or without a live label: a value that differs from the live one drifts on every check, and its update re-runs on every apply.
+- A declared key the GET reports and neither the POST nor the PATCH takes (id, node_id, url, default, archived_at, archived_by) is refused at parse, naming the key, since no declared value could be applied.
 - `archived: true` archives a label and `archived: false` unarchives it through the PATCH; a new label declared archived is created, then archived in the same run, since the POST does not take the key. An entry without the key leaves the live archived state alone. On a GitHub Enterprise Server without label archiving every label reads as active, so a declared `archived: true` drifts on every run.
 - Snapshot reads the live labels back as entries under the delete default; an archived label carries `archived: true`, an active one no `archived` key.
 
@@ -162,7 +162,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - A rule type the spec does not know passes through verbatim, as does a new field on a known rule or a bypass actor, so what GitHub ships tomorrow works today.
 - The list carries summaries, so each matched ruleset is read whole before the comparison.
 - A live value the entry omits is drift, and apply refuses the PUT (the [replace-write rule](semantics.md)).
-- A declared key the GET reports and neither the POST nor the PUT takes (id, source_type, source, current_user_can_bypass, node_id, _links, created_at, updated_at) draws a note in check and in apply, whatever its value and with or without a live ruleset: a value that differs from the live one drifts on every check, and its update re-runs on every apply.
+- A declared key the GET reports and neither the POST nor the PUT takes (id, source_type, source, current_user_can_bypass, node_id, _links, created_at, updated_at) is refused at parse, naming the key, since no declared value could be applied.
 - Undeclared rulesets are kept by default (notes only); the wrapped `_undeclared: delete` form deletes them.
 - Org-sourced rulesets are outside the section (source_type other than Repository).
 - GitHub returns bypass_actors only to a token with write access to the ruleset, so under a token without Administration write a declared bypass_actors is left out of the comparison and noted as not visible instead of reported as drift.
@@ -233,7 +233,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - PUT /repos/{owner}/{repo}/environments/{name} passthrough; check mode flattens GET's protection_rules[] back into the PUT shape.
 - A live wait timer or reviewers list the entry omits is drift, and apply refuses the PUT (the [replace-write rule](semantics.md)).
 - Undeclared environments are left untouched.
-- A key the entry shape does not declare rides the PUT. One the GET reports and the PUT does not take (id, node_id, url, html_url, created_at, updated_at, protection_rules) is named by a note in check and in apply. Any other, unless declared null or as an empty string, is named by a note once the environment exists and its GET does not echo the key.
+- A key the entry shape does not declare rides the PUT. One the GET reports and the PUT does not take (id, node_id, url, html_url, created_at, updated_at, protection_rules) is refused at parse. Any other, unless declared null or as an empty string, is named by a note once the environment exists and its GET does not echo the key.
 - In check mode against a missing environment the declared variables, secrets, patterns, and protection rules cannot be listed, so notes say they are unverifiable until it exists; against a live environment whose custom_branch_policies flag is off, the patterns earn the same note while the flag drift comes from the environment diff.
 - Snapshot lists the environments (GET /repos/{owner}/{repo}/environments) and reads each one back as an entry: the PUT-shape settings off its GET body, and every nested list that has live items in its wrapped form under that list's default policy.
 - The snapshot writes variables with their values, branch-policy patterns while the custom_branch_policies flag is on, and the enabled protection rules by App slug; those two lists sit behind the Actions grant: under on-missing-permission: warn a denial leaves the key out with a note and the rest of the environment reads back, under fail it fails the section.
@@ -243,7 +243,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 
 - A declared per-environment `variables` key reconciles that environment's Actions variables AFTER the PUT, through GET/POST /repos/{owner}/{repo}/environments/{name}/variables and PATCH/DELETE .../variables/{name}: create missing, update divergent values, and delete undeclared ones by default (the wrapped `_undeclared: keep` form keeps them as notes).
 - Names match case-insensitively, values are plain text by design.
-- A declared created_at or updated_at, which the GET reports and neither write takes, is named by a note in check and in apply.
+- A declared created_at or updated_at, which the GET reports and neither write takes, is refused at parse, naming the key.
 
 **Environment secrets** (`environments`)
 
@@ -256,7 +256,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 
 - A declared per-environment `deployment_branch_policies` key reconciles that environment's custom branch-policy patterns through GET/POST .../environments/{name}/deployment-branch-policies and DELETE .../deployment-branch-policies/{branch_policy_id}: create missing patterns, delete undeclared ones by default (`_undeclared: keep` softens to notes), and replace a matching pattern whose type differs.
 - Type is immutable upstream, so the change is delete + recreate; the upstream PUT is deliberately unused - its body is the name alone, and the name is the pattern's identity, so it can never help reconciliation.
-- A pattern key outside name and type rides the create call and no run compares it, so it adds no drift. One the GET reports (id, node_id) is named by a note in check and in apply. Any other, unless declared null or as an empty string, is named by a note once the live pattern exists and does not echo the key.
+- A pattern key outside name and type rides the create call and no run compares it, so it adds no drift. One the GET reports (id, node_id) is refused at parse. Any other, unless declared null or as an empty string, is named by a note once the live pattern exists and does not echo the key.
 - Declaring the key requires the singular `deployment_branch_policy` sibling with custom_branch_policies: true (rejected upfront otherwise, since the pattern writes would 404 only after the environment PUT landed).
 - These endpoints sit outside the Environments PAT permission: the list read needs Actions read, the writes need Administration write.
 
@@ -287,7 +287,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 
 - GET/POST/DELETE /repos/{owner}/{repo}/autolinks; immutable upstream so changed entries are delete+recreate.
 - Undeclared autolinks are DELETED by default, kept as notes under the wrapped `_undeclared: keep` form.
-- A declared key the GET reports and the POST does not take (id, updated_at) draws a note in check and in apply, whatever its value and with or without a live autolink: a value that differs from the live one makes every apply delete and recreate the autolink.
+- A declared key the GET reports and the POST does not take (id, updated_at) is refused at parse, naming the key, since no declared value could be applied.
 - Snapshot reads the live autolinks back as entries under the delete default.
 
 **Actions permissions** (`actions`)
@@ -449,7 +449,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 
 - POST/PATCH/DELETE /repos/{owner}/{repo}/milestones, matched by title, declared-keys-only (description/state/due_on untouched unless declared; a due_on is a calendar day, compared and converged as the day GitHub keeps).
 - Undeclared milestones are kept by default and surfaced as notes, because deleting a milestone DETACHES it from every issue carrying it - the wrapped `_undeclared: delete` form opts into exactly that.
-- A declared key the GET reports and neither the POST nor the PATCH takes (url, html_url, labels_url, id, node_id, number, creator, open_issues, closed_issues, created_at, updated_at, closed_at) draws a note in check and in apply, whatever its value and with or without a live milestone: a value that differs from the live one drifts on every check, and its update re-runs on every apply.
+- A declared key the GET reports and neither the POST nor the PATCH takes (url, html_url, labels_url, id, node_id, number, creator, open_issues, closed_issues, created_at, updated_at, closed_at) is refused at parse, naming the key, since no declared value could be applied.
 - Snapshot reads every milestone, open and closed, back as entries under the keep default.
 
 **Interaction limits** (`interaction_limits`)
@@ -481,7 +481,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - GET/POST /repos/{owner}/{repo}/actions/variables and PATCH/DELETE /repos/{owner}/{repo}/actions/variables/{name}: plain-text repository variables, upserted by name.
 - Names are case-insensitive (GitHub stores them uppercased regardless of how they are entered), so matching and duplicate rejection compare uppercased names.
 - Values read back in full, which is what makes exact check-mode diffing possible; undeclared variables are DELETED by default, kept as notes under the wrapped `_undeclared: keep` form.
-- A declared created_at or updated_at, which the GET reports and neither write takes, is named by a note in check and in apply, whatever the live variable holds.
+- A declared created_at or updated_at, which the GET reports and neither write takes, is refused at parse, naming the key.
 - The list endpoint caps per_page at 30 (not the usual 100), which the page loop honors so a large inventory is never truncated.
 - Secrets are write-only material and deliberately NOT this section: they live in the `actions_secrets` section above.
 - Snapshot reads the variables back as name and value entries under the delete default.
@@ -491,7 +491,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - GET/POST /repos/{owner}/{repo}/agents/variables and PATCH/DELETE /repos/{owner}/{repo}/agents/variables/{name}: same upsert-by-uppercase-name semantics, exact check-mode diffing, and 30-item per_page cap as `actions_variables`, over the Copilot agents variable store.
 - GET .../agents/organization-variables is the read-only org-inherited view, out of scope.
 - Undeclared variables are DELETED by default, kept as notes under the wrapped `_undeclared: keep` form.
-- A declared created_at or updated_at, which the GET reports and neither write takes, is named by a note in check and in apply, whatever the live variable holds.
+- A declared created_at or updated_at, which the GET reports and neither write takes, is refused at parse, naming the key.
 - CAVEAT: GitHub auto-migrated values from the older `copilot` Actions environment into this store, so a repository can hold agents variables nobody created here - run `mode: check` first (it lists them as deletion drift) before the first apply, or declare `_undeclared: keep`.
 - Snapshot reads the variables back as name and value entries under the delete default.
 
@@ -502,8 +502,8 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - A legacy service hook (name other than "web") or a hook without a config.url is outside the section: plan neither matches nor deletes it, snapshot notes it.
 - Config-field drift goes through the config sub-endpoint, which updates named fields without the general PATCH's whole-config replacement, so a live secret the file does not declare is never removed; events/active drift rides the general PATCH with no config key.
 - config.secret is declared as a whole-value `$NAME` reference resolved from the step env at apply time ([secrets and vaults](secrets-and-vaults.md)); GitHub echoes a live secret as "********", so check mode verifies everything except the secret (a cannot-verify note) and apply re-sends the declared secret every run so rotations propagate.
-- A declared entry key the GET reports and neither the POST nor the general PATCH takes (type, id, updated_at, created_at, url, test_url, ping_url, deliveries_url, last_response) draws a note in check and in apply, whatever its value and with or without a live hook: on a live hook a value that differs from the live one drifts on every check, and its update re-runs on every apply.
-- With no live hook such a key rides the create POST, whose body takes no key outside its own, so GitHub answers 422 and the section fails beside the note.
+- A declared entry key the GET reports and neither the POST nor the general PATCH takes (type, id, updated_at, created_at, url, test_url, ping_url, deliveries_url, last_response) is refused at parse, naming the key, since no declared value could be applied.
+- With no live hook, a misspelled entry-level key rides the create POST, whose body GitHub's descriptor closes, so the create is refused and the section fails with GitHub's answer; an unknown key inside an otherwise valid config passes as sent.
 - insecure_ssl compares number and string spellings as equal (GitHub stores strings); events compare as a set.
 - Hook urls appear in drift and change lines on purpose: they are configuration, not credentials (the secret is the masked part).
 - Snapshot reads the hooks back as entries under the keep default, a set secret as a `$SECRET_WEBHOOK_<id>` reference with a note to export it.
@@ -527,7 +527,7 @@ The side-by-side comparison with the Probot Settings app lives in the migration 
 - A declared blob that is not canonical base64 (padding bits set, which no ssh-keygen output has) cannot be compared reliably with the stored key, so it is refused when the settings file is read.
 - A live key under an algorithm the settings file cannot declare is outside the section: GitHub accepted it, so it is never matched, deleted, or aborted on, and a snapshot leaves it out with a note.
 - A 422 on create can mean the public key is already attached to another repository (one repository per key, account-wide); the error says so.
-- A declared key the GET reports and the POST does not take (id, url, verified, created_at, added_by, last_used, enabled) draws a note in check and in apply, whatever its value and with or without a live key: a value that differs from the live one makes every apply delete and recreate the key.
+- A declared key the GET reports and the POST does not take (id, url, verified, created_at, added_by, last_used, enabled) is refused at parse, naming the key, since no declared value could be applied.
 - Undeclared keys are KEPT by default (deleting a live deploy key breaks whatever service authenticates with it, and deployment tooling installs its own keys); the wrapped `_undeclared: delete` form opts into deletion.
 - Snapshot reads the live keys back (title, comparable material, read_only) under the keep default.
 

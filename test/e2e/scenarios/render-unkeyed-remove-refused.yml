@@ -1,0 +1,35 @@
+# A layer's refusal names the entry by its index in the file as written: the
+# keyed removal before it is counted (rulesets[1], where the layer's standalone
+# view holds it at 0). The layer is refused on its own, before the fold, so
+# nothing is rendered.
+name: render-unkeyed-remove-refused
+inputs:
+  mode: render
+settings_layers:
+  - rulesets:
+      - name: old
+        target: branch
+        enforcement: active
+      - name: r
+        target: branch
+        enforcement: active
+settings:
+  rulesets:
+    - name: old
+      _remove: true
+    - name: r
+      bypass_actors:
+        - actor_id: 1
+          actor_type: Team
+          bypass_mode: always
+          _remove: true
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      settings.yml has malformed section entries:
+      rulesets[1].bypass_actors[0]._remove:
+      _remove belongs on an entry of a keyed list, and this list is not keyed,
+      so it removes nothing. Remove the key

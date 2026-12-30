@@ -24,7 +24,6 @@ import type { SectionMeta, SectionModule } from "../contract/module.js";
 import type { SectionPermission } from "../contract/permissions.js";
 import type { Body, EnvelopedItem, Pinned } from "../contract/pin.js";
 import { hasDrift } from "../contract/plan.js";
-import { reportedKeyNote } from "../shared/reported-key-note.js";
 import { layeredList, routed } from "../shared/schema-helpers.js";
 import { upperKey } from "../shared/secrets-and-variables/named-scope.js";
 import { listSecretValues } from "../shared/secrets-and-variables/secrets-engine.js";
@@ -47,7 +46,6 @@ import {
   planPinned,
   snapshotPins,
 } from "./pins.js";
-import { ENVIRONMENT_REPORTED_KEYS } from "./reported-keys.js";
 import { EnvironmentConfig, EnvironmentsConfig, environmentKey } from "./schema.js";
 import { sharedSecretNotes, snapshotNested, withPins } from "./snapshot.js";
 
@@ -185,21 +183,15 @@ export function flattenEnvironment(live: LiveEnvironmentBody): Record<string, un
  * `omitted` lines, over which apply refuses the write. The live body is split the way the entry was, so only the
  * PUT's own keys take part in that sweep.
  *
- * `notes` names a key no drift line explains. A key outside the entry shape that the GET never echoes would re-PUT
- * on every apply, while an entry key the GET merely omits is drift the PUT resolves. A key GitHub only reports is
- * named from the declaration, so a missing environment earns that note too.
+ * `notes` names a key no drift line explains: a key outside the entry shape that the GET never echoes would re-PUT
+ * on every apply, while an entry key the GET merely omits is drift the PUT resolves.
  */
 function environmentDrift(
   label: string,
   settings: Record<string, unknown>,
   live: LiveEnvironmentBody | undefined,
 ): { drift: string[]; omitted: string[]; notes: string[] } {
-  const reported = reportedKeyNote(label, settings, {
-    keys: ENVIRONMENT_REPORTED_KEYS,
-    write: "the PUT does not take",
-    outcome: "so GitHub answers this environment's PUT with a 422 whenever apply sends one",
-  });
-  const notes = [...reported.notes];
+  const notes: string[] = [];
   if (live === undefined) {
     return { drift: [missingDrift(label)], omitted: [], notes };
   }
@@ -210,7 +202,7 @@ function environmentDrift(
     sweep: replaceSweep(EnvironmentConfig),
   }).map((delta) => renderDelta(label, delta));
   const phantom = phantomKeys(settings, flattened).filter(
-    (key) => !Object.hasOwn(EnvironmentConfig.shape, key) && !reported.keys.includes(key),
+    (key) => !Object.hasOwn(EnvironmentConfig.shape, key),
   );
   if (phantom.length > 0) {
     notes.push(phantomNote(label, phantom, "environment", "this PUT will re-run"));

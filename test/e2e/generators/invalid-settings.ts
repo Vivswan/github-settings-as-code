@@ -122,6 +122,99 @@ export const INVALID_SETTINGS_CASES: ReadonlyArray<{
     },
   },
   {
+    // A key the GET reports and no write takes is refused on the entry, the rule every list section applies; `id` is in every reported table below.
+    name: "list-entry-reported-key",
+    build: (rng) => {
+      const key = rng.pick([
+        "labels",
+        "rulesets",
+        "autolinks",
+        "deploy_keys",
+        "webhooks",
+        "milestones",
+      ] as const);
+      const { value, entries, index, itemToken } = validItems(rng, key);
+      (entries[index] as Json).id = rng.int(1000) + 1;
+      return {
+        doc: { [key]: value },
+        offendingToken: `${itemToken}.id: id is a value GitHub reports`,
+      };
+    },
+  },
+  {
+    name: "environment-reported-key",
+    build: (rng) => {
+      const { value, entries, index, itemToken } = validItems(rng, "environments");
+      const key = rng.pick(["id", "node_id", "html_url"] as const);
+      (entries[index] as Json)[key] = key === "id" ? 7 : "x";
+      return {
+        doc: { environments: value },
+        offendingToken: `${itemToken}.${key}: ${key} is a value GitHub reports`,
+      };
+    },
+  },
+  {
+    name: "variable-reported-key",
+    build: (rng) => {
+      const key = rng.pick(["actions_variables", "agents_variables"] as const);
+      const { value, entries, index, itemToken } = validItems(rng, key);
+      const stamp = rng.pick(["created_at", "updated_at"] as const);
+      (entries[index] as Json)[stamp] = "2026-01-01T00:00:00Z";
+      return {
+        doc: { [key]: value },
+        offendingToken: `${itemToken}.${stamp}: ${stamp} is a value GitHub reports`,
+      };
+    },
+  },
+  {
+    // The two cannot both hold, so the file could never match the repository; the parse names which flag the visibility means.
+    name: "repository-private-contradicts-visibility",
+    build: (rng) => {
+      const [flag, visibility] = rng.pick<[boolean, string]>([
+        [true, "public"],
+        [false, "private"],
+        [false, "internal"],
+      ]);
+      return {
+        doc: { repository: { private: flag, visibility } },
+        offendingToken: `repository.private: private: ${flag} contradicts visibility: "${visibility}"`,
+      };
+    },
+  },
+  {
+    // A null names no feature to turn off, so the validator's null rule refuses it.
+    name: "repository-security-and-analysis-null",
+    build: () => ({
+      doc: { repository: { security_and_analysis: null } },
+      offendingToken: "repository.security_and_analysis has no empty state",
+    }),
+  },
+  {
+    // Nothing folds a single document, so a value outside the three would never be read; it is refused as a layer's is.
+    name: "top-level-layering-outside-values",
+    build: (rng) => ({
+      doc: {
+        labels: genSettings(rng.fork("labels"), "labels") as Json,
+        _layering: rng.pick(["union", "merge", "banana"] as const),
+      },
+      offendingToken: "_layering must be one of",
+    }),
+  },
+  {
+    // A marker on an entry of a list the registry does not key removes nothing and would ride to GitHub as a field.
+    name: "unkeyed-remove-marker",
+    build: (rng) => {
+      const { value, entries, index, itemToken } = validItems(rng, "rulesets");
+      (entries[index] as Json).bypass_actors = [
+        { actor_id: 1, actor_type: "Team", bypass_mode: "always", _remove: true },
+      ];
+      return {
+        doc: { rulesets: value },
+        offendingToken: `${itemToken}.bypass_actors[0]._remove: _remove belongs on an entry of a keyed list`,
+      };
+    },
+  },
+  {
     name: "array-section-wrong-type",
     build: (rng) => {
       const key = rng.pick(LIST_SECTIONS);

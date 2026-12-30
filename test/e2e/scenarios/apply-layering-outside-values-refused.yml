@@ -1,0 +1,20 @@
+# A single document's top-level `_layering` outside replace|shallow|deep is
+# refused before any section reads the repository, naming the values and the
+# fix, as mode: render refuses the same file as a layer. Raw text, because the
+# published schema refuses the value and the corpus's schema check holds every
+# `settings` mapping to it.
+name: apply-layering-outside-values-refused
+settings_raw: |
+  _layering: banana
+  labels:
+    - name: bug
+      color: d73a4a
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      settings.yml has malformed section entries:
+      _layering must be one of "replace", "shallow", "deep"; got a string that is none of them.
+      Write one of the values at the top of the file, or remove the key

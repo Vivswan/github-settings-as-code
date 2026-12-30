@@ -309,13 +309,28 @@ export function unknownDirectivesIssue(unknown: readonly string[]): string {
   return `unknown underscore ${agree(unknown.length, "key", "keys")}: ${unknown.join(", ")}. ${DIRECTIVES_ADVICE}`;
 }
 
+/** The opening of a directive refusal: the key, its values, and what was written instead. */
+function outsideValues(key: string, actual: unknown, allowed: readonly string[]): string {
+  const got = `${describeKind(actual)}${typeof actual === "string" ? " that is none of them" : ""}`;
+  return `${key} must be one of ${allowed.map(quote).join(", ")}; got ${got}`;
+}
+
 /** One line of the collected document problems: a file-wide `_undeclared` outside the two policies, with the values and the fix. */
 export function badDirectiveIssue(actual: unknown, allowed: readonly string[]): string {
   return (
-    `_undeclared must be one of ${allowed.map(quote).join(", ")}; got ${describeKind(actual)}` +
-    `${typeof actual === "string" ? " that is none of them" : ""}. Write _undeclared: keep or ` +
+    `${outsideValues("_undeclared", actual, allowed)}. Write _undeclared: keep or ` +
     `_undeclared: delete at the top of the file, or remove the key so each list's own policy applies`
   );
+}
+
+/** One line of the collected document problems: a top-level `_layering` outside the directive's values. Nothing folds a single document, so the value would never be read; a layer's view never carries the key here, since the fold refuses it first (admit.ts). */
+export function badLayeringIssue(actual: unknown, allowed: readonly string[]): string {
+  return `${outsideValues("_layering", actual, allowed)}. Write one of the values at the top of the file, or remove the key`;
+}
+
+/** One line of the collected document problems: a `_remove` on an entry no list keys, by the marker's path (`rulesets[0].bypass_actors[0]._remove`), which would otherwise ride to GitHub as a field of the entry. */
+export function unkeyedRemovalIssue(path: string): string {
+  return `${path}: _remove belongs on an entry of a keyed list, and this list is not keyed, so it removes nothing. Remove the key`;
 }
 
 /** One line of the collected document problems: a removal entry in a document that is not a layer of a fold, by its site. */
@@ -599,7 +614,7 @@ function describeLayerProblem(problem: LayerProblem): string {
     case "layer-wrong-shape":
       return `${layerSite(problem)} must be ${problem.expected}; got ${describeKind(problem.actual)}${problem.detail ?? ""}`;
     case "layer-bad-directive":
-      return `${layerSite(problem)} must be one of ${problem.allowed.map(quote).join(", ")}; got ${describeKind(problem.actual)}${typeof problem.actual === "string" ? " that is none of them" : ""}`;
+      return outsideValues(layerSite(problem), problem.actual, problem.allowed);
     case "layer-no-key":
       return `${layerSite(problem)} carries no ${problem.keyKind ?? "string"} ${quote(problem.keyField)}${problem.alongside === undefined ? "" : ` paired with its ${quoteList(problem.alongside)}`}, which every entry needs to layer by`;
     case "layer-duplicate-key":

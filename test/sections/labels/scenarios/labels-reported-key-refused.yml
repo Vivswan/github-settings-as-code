@@ -1,0 +1,21 @@
+# A label entry declares `id`, a value GitHub reports and no label write takes.
+# No apply could set it, so the parse refuses the file, naming the key and the
+# fix, before any request.
+name: labels-reported-key-refused
+settings:
+  labels:
+    - name: bug
+      color: d73a4a
+      id: 5
+inputs:
+  mode: apply
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      settings.yml has malformed section entries:
+      labels[0].id: id is a value GitHub reports, not a setting it accepts
+      (the GET returns it, neither the POST nor the PATCH takes it),
+      so a declared value could never be applied; remove it from the settings file

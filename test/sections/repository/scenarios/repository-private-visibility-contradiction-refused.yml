@@ -1,0 +1,19 @@
+# private: true beside visibility: public contradicts itself: the two cannot both
+# hold, so the file could never match the repository. The parse refuses the
+# pair, naming both keys and the fix, before any request.
+name: repository-private-visibility-contradiction-refused
+settings:
+  repository:
+    private: true
+    visibility: public
+inputs:
+  mode: check
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      repository.private: private: true contradicts visibility: "public", which means
+      private: false; the two cannot both hold, so the file can never match the
+      repository. Remove private or visibility from the settings file

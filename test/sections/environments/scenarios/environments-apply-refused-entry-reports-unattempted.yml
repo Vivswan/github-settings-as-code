@@ -1,15 +1,16 @@
 # A failed operation ends its section's plan, since a later operation may
 # depend on an earlier one, and the run names what that left unsent.
 #
-# Here the first environment's PUT is refused: it carries `id`, a key GitHub
-# only reports, and the environment PUT takes no key outside its own. The second
-# environment's variable and secret are then never written. One warning counts
+# Here the first environment's PUT is refused: it carries `wait_timer_minutes`,
+# a key the environment PUT does not know (the setting is `wait_timer`), and the
+# PUT takes no key outside its own. The second environment's variable and secret
+# are then never written. One warning counts
 # them, and each gets its own "not attempted" line, in stdout and in the summary.
 name: environments-apply-refused-entry-reports-unattempted
 settings:
   environments:
     - name: production
-      id: 1
+      wait_timer_minutes: 30
     - name: staging
       variables:
         - name: REGION
@@ -39,7 +40,7 @@ expect:
     - "POST /repos/{repo}/environments/staging/variables"
     - "PUT /repos/{repo}/environments/staging/secrets"
   stdout_contains:
-    - '"id" is not a permitted key'
+    - '"wait_timer_minutes" is not a permitted key'
     - "::warning::environments: 2 operations after this failure were not attempted; re-run once it is fixed"
     - 'environments: not attempted - creating variable "REGION" in environment "staging"'
     - 'environments: not attempted - writing secret "DEPLOY_TOKEN" in environment "staging"'

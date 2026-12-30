@@ -142,26 +142,18 @@ describe("labels", () => {
     ]);
   });
 
-  test("a declared archived_at equal to the live one (a reported key riding through) draws the reported note alone: no phantom, no update", async () => {
-    const archivedAt = "2026-01-01T00:00:00Z";
-    const api = new MockApi({
-      [LIST]: {
-        data: [{ name: "legacy", color: "cccccc", description: null, archived_at: archivedAt }],
+  test("a declared archived_at, a key GitHub only reports, is refused at validate instead of riding the PATCH", () => {
+    expect(
+      labelsSection.validate([
+        { name: "legacy", color: "cccccc", archived_at: "2026-01-01T00:00:00Z" } as never,
+      ]),
+    ).toEqual([
+      {
+        path: "[0].archived_at",
+        message:
+          "archived_at is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), so a declared value could never be applied; remove it from the settings file",
       },
-    });
-    const result = await plan(api, [
-      { name: "legacy", color: "cccccc", archived_at: archivedAt } as never,
     ]);
-    expect(result).toEqual({
-      ops: [],
-      notes: [
-        'labels[legacy]: "archived_at" is a value GitHub reports, not a setting it accepts ' +
-          "(the GET returns it, neither the POST nor the PATCH takes it), so a declared value that " +
-          "differs from the live one drifts on every check and its update re-runs on every apply " +
-          "without converging; remove it from the settings file",
-      ],
-      drift: [],
-    });
   });
 
   test("a matching label plans nothing: color case and '#' fold, and a live null description reads as empty", async () => {

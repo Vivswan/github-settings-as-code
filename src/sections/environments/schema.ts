@@ -30,10 +30,12 @@ import {
   nestedKnobbed,
   open,
   pathSegmentName,
+  refuseReportedKeys,
   rule,
   secretName,
   variableConfig,
 } from "../shared/schema-helpers.js";
+import { BRANCH_POLICY_REPORTED_KEYS, ENVIRONMENT_REPORTED_KEYS } from "./reported-keys.js";
 
 /** GitHub's cap on wait_timer, in minutes (30 days). */
 const MAX_WAIT_TIMER_MINUTES = 43_200;
@@ -44,12 +46,17 @@ const MAX_REVIEWERS = 6;
 /** GitHub's cap on pinned environments per repository. */
 export const MAX_PINNED_ENVIRONMENTS = 10;
 
-/** A branch pattern entry; an absent type is GitHub's own default, "branch". */
+/** A branch pattern entry; an absent type is GitHub's own default, "branch". A key GitHub only reports (reported-keys.ts) is refused, as every section refuses the keys its write does not take. */
 export const DeploymentBranchPolicyConfig = open({
-  // COMPAT(v4): a key GitHub only reports (BRANCH_POLICY_REPORTED_KEYS in reported-keys.ts) still parses, rides the create POST, and is named by a note; delete the note and refuse the key here, the rule the actions section's reported-only sweep applies.
   name: z.string(),
   type: z.enum(DEPLOYMENT_BRANCH_POLICY_TYPES).optional(),
-}).meta({ id: "DeploymentBranchPolicyConfig" });
+})
+  .check(
+    rule((pattern, refineCtx) => {
+      refuseReportedKeys(refineCtx, pattern, BRANCH_POLICY_REPORTED_KEYS, "the POST does not take");
+    }),
+  )
+  .meta({ id: "DeploymentBranchPolicyConfig" });
 
 export type DeploymentBranchPolicyConfig = z.infer<typeof DeploymentBranchPolicyConfig>;
 
@@ -106,7 +113,6 @@ const DeploymentBranchPolicy = open(DeploymentBranchPolicyFlags.unwrap().shape)
 
 /** One environment entry: the PUT body's keys, plus the routed scalar and the nested lists nested.ts strips before the PUT. */
 export const EnvironmentConfig = open({
-  // COMPAT(v4): a key GitHub only reports (ENVIRONMENT_REPORTED_KEYS in reported-keys.ts) still parses, rides the PUT, and is named by a note; delete the note and refuse the key here, the rule the actions section's reported-only sweep applies.
   name: pathSegmentName("the name of an environment"),
   // Routed (see EnvironmentRoutedScalars): stripped from the PUT body and applied through the
   // GraphQL pin mutations after every PUT.
@@ -137,6 +143,7 @@ export const EnvironmentConfig = open({
 })
   .check(
     rule((entry, refineCtx) => {
+      refuseReportedKeys(refineCtx, entry, ENVIRONMENT_REPORTED_KEYS, "the PUT does not take");
       // A singular `secret` would ride the passthrough PUT verbatim and configure nothing. The type
       // hides the key; the open() parse lets it reach here.
       if ((entry as Record<string, unknown>).secret !== undefined) {

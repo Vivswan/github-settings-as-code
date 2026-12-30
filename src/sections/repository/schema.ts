@@ -499,11 +499,10 @@ const patchFieldShape = {
   homepage: CLEARABLE,
   private: repositoryToggle(),
   // A free string: `internal` is valid on Enterprise, and the pinned spec omits it.
-  // COMPAT(v4): a repository.visibility that contradicts repository.private still parses and draws the pair note of declarationNotes (index.ts); refuse the pair in RepositoryConfig's check with that note's fix, and delete the note.
   visibility: patchString().optional(),
-  // Nullable as the PATCH body documents it; the object form stays closed.
-  // COMPAT(v4): repository.security_and_analysis: null still parses and draws the null note of declarationNotes (index.ts); drop .nullable() so the validator's null rule refuses it ("has no empty state"), and delete the note.
-  security_and_analysis: SecurityAndAnalysisConfig.nullable().optional(),
+  // The object form stays closed. The PATCH body documents null too, but a null names no feature to turn off, so
+  // the validator's null rule refuses it.
+  security_and_analysis: SecurityAndAnalysisConfig.optional(),
   has_issues: repositoryToggle(),
   has_projects: repositoryToggle(),
   has_wiki: repositoryToggle(),
@@ -533,6 +532,29 @@ export const PATCH_FIELDS = Object.keys(
   patchFieldShape,
 ) as readonly (keyof typeof patchFieldShape)[];
 
+/** The private flag each visibility means, by the PATCH's own description of the two fields; one outside the table is GitHub's to judge. A Map, so a visibility naming a prototype property cannot match. */
+const PRIVATE_BY_VISIBILITY: ReadonlyMap<unknown, boolean> = new Map([
+  ["public", false],
+  ["private", true],
+  ["internal", true],
+]);
+
+/** A private flag beside a visibility that means the other value is refused: the two cannot both hold, so the file could never match the repository. A flag that is not a boolean sits beside its own issue and is left to it. */
+function refuseContradictoryVisibility(
+  declared: Record<string, unknown>,
+  ctx: z.RefinementCtx,
+): void {
+  const meant = PRIVATE_BY_VISIBILITY.get(declared.visibility);
+  if (typeof declared.private !== "boolean" || meant === undefined || declared.private === meant) {
+    return;
+  }
+  ctx.addIssue({
+    code: "custom",
+    path: ["private"],
+    message: `private: ${declared.private} contradicts visibility: ${JSON.stringify(declared.visibility)}, which means private: ${meant}; the two cannot both hold, so the file can never match the repository. Remove private or visibility from the settings file`,
+  });
+}
+
 /** The declared repository: mapping: the PATCH fields, topics, the feature toggles, and the two GraphQL-routed keys. */
 export const RepositoryConfig = z
   .looseObject({
@@ -557,6 +579,7 @@ export const RepositoryConfig = z
           ctx.addIssue({ code: "custom", path: [key], message: getOnlyKeyMessage(key) });
         }
       }
+      refuseContradictoryVisibility(declared, ctx);
       refineCommitMessagePairs(declared, ctx);
     }),
   )

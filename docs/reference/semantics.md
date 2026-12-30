@@ -39,18 +39,18 @@ The field GitHub reports but cannot set is the case that motivated the rule:
 | Before | The GET reports `has_downloads`, the PATCH cannot set it, so every check saw drift and every apply re-sent it without converging.                        |
 | Now    | The parse refuses the file with an error naming `repository.has_downloads` and telling you to remove the key. No section reads or writes the repository. |
 
-Some passthrough entries name such a key in a note instead, until the next major refuses it there: an environment entry, one of its `deployment_branch_policies` patterns, a variable (`actions_variables`, `agents_variables`, an environment's `variables`), and an entry of `labels`, `milestones`, `rulesets`, `webhooks`, `autolinks`, or `deploy_keys`. The key still parses and rides the write, and the note, drawn from the declaration alone in check and in apply, says to remove it.
+The passthrough sections refuse such a key the same way: an environment entry, one of its `deployment_branch_policies` patterns, a variable (`actions_variables`, `agents_variables`, an environment's `variables`), and an entry of `labels`, `milestones`, `rulesets`, `webhooks`, `autolinks`, or `deploy_keys` each refuse the keys their GET reports and no write takes. The error names the key and the writes that do not take it.
 
-On those six sections the note covers an entry's own keys, not one nested in a ruleset's rule or bypass actor or a webhook's `config`. It states what a declared value that differs from the live one costs. On `labels`, `milestones`, `rulesets`, and `webhooks` that is drift on every check and an update that every apply re-runs, and on `autolinks` and `deploy_keys` a delete and recreate on every apply.
+On those six sections the refusal covers an entry's own keys, not one nested in a ruleset's rule or bypass actor or a webhook's `config`; a nested key the live item does not echo is named by the unechoed-key note at check time instead, where the comparison reads it: a secret, a concealed field, and a key declared null or as an empty string draw none.
 
-Four more mistakes that the file alone proves still parse today. Each draws a line naming the fix, until the next major refuses it:
+Four more mistakes the file alone proves are refused the same way, each naming the fix:
 
-| Still parses                                                                                                             | What the run prints                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `repository.private` beside a `repository.visibility` that means the other value (`private: true`, `visibility: public`) | A note in check and in apply: `repository.private: true contradicts repository.visibility: "public"` |
-| `repository.security_and_analysis: null`                                                                                 | A note in check and in apply: `repository.security_and_analysis: null names no feature to turn off`  |
-| A top-level `_layering` outside its three values, in the document a check or an apply runs                               | A warning: `the directive is not read and the run goes on`                                           |
-| `_remove` on an entry of a list that is not keyed, where the entry's shape is open (a ruleset's `bypass_actors`)         | A warning: `it removes nothing and passes through as a field of the entry`                           |
+| Refused                                                                                                                  | The error says                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repository.private` beside a `repository.visibility` that means the other value (`private: true`, `visibility: public`) | `repository.private: private: true contradicts visibility: "public", which means private: false`                                                       |
+| `repository.security_and_analysis: null`                                                                                 | `repository.security_and_analysis has no empty state; write a mapping of its fields`                                                                   |
+| A top-level `_layering` outside its three values                                                                         | `_layering must be one of "replace", "shallow", "deep"; got a string that is none of them`                                                             |
+| `_remove` on an entry of a list that is not keyed (a ruleset's `bypass_actors`)                                          | `rulesets[0].bypass_actors[0]._remove: _remove belongs on an entry of a keyed list, and this list is not keyed, so it removes nothing. Remove the key` |
 
 The [layering guide](../operate/layering.md#four-knobs) says where each of the two directives belongs.
 
@@ -79,7 +79,7 @@ Within the six sections built on the list-section factory (`labels`, `milestones
 
 A `null` in the settings file is a declared value: the EMPTY or OFF state on GitHub (`pages: null` turns Pages off, `cname: null` removes the custom domain, `protection: null` strips a branch's protection). A key with no empty state refuses it at validation, naming the values that exist: `repository.enable_git_lfs has no empty state; write true or false`.
 
-`repository.security_and_analysis` has no empty state either, and its `null` still parses until the next major: it draws a note in check and in apply instead ([the table above](#what-the-parse-refuses)).
+`repository.security_and_analysis` has no empty state either, so its `null` is refused the same way: `repository.security_and_analysis has no empty state; write a mapping of its fields` ([the table above](#what-the-parse-refuses)).
 
 A whole section takes `null` only where `null` is its off state (`pages`, `interaction_limits`).
 

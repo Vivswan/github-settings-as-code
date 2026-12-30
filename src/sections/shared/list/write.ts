@@ -6,7 +6,7 @@
 
 import { ok, type Result } from "neverthrow";
 import { type Delta, renderDelta } from "../../../engine/diff.js";
-import { isPlainObject } from "../../../plain-data.js";
+import { isPlainObject, valueAt } from "../../../plain-data.js";
 import { cannotVerifyNote, valueDrift } from "../../contract/drift.js";
 import type { SectionFailure } from "../../contract/errors.js";
 import {
@@ -43,18 +43,6 @@ export const RECREATE_REMEDIES: Remedies = {
 
 export function pathOf(field: string): string[] {
   return field.split(".");
-}
-
-/** The own value at `path`; undefined once a step is missing, so a null the author wrote reads as null, not as absent. */
-export function valueAt(record: unknown, path: readonly PropertyKey[]): unknown {
-  let node: unknown = record;
-  for (const step of path) {
-    if (typeof node !== "object" || node === null || !Object.hasOwn(node, step)) {
-      return undefined;
-    }
-    node = (node as Record<PropertyKey, unknown>)[step];
-  }
-  return node;
 }
 
 /** A copy with the value at `path` replaced (present) or removed (undefined); a missing parent is left alone. */
