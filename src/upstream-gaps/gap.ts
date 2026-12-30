@@ -37,9 +37,7 @@ export interface GraphqlSchemaGap {
 }
 
 export type UpstreamGap<R extends string = string> =
-  | OctokitGap<R>
-  | SpecOnlyGap<R>
-  | GraphqlSchemaGap;
+  OctokitGap<R> | SpecOnlyGap<R> | GraphqlSchemaGap;
 
 /** `const G` preserves the routes tuple's literals, so the generated index derives SupplementalRoute as a literal union. */
 export function defineGap<const G extends Omit<OctokitGap, "kind">>(

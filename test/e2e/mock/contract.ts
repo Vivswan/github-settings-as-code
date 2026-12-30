@@ -96,8 +96,7 @@ export function newPipelineRunState(): PipelineRunState {
  * can decay the XOR back into two independent optionals.
  */
 export type WorkingState =
-  | { mode: "single"; state: MockState }
-  | { mode: "multi"; multi: MultiMockState };
+  { mode: "single"; state: MockState } | { mode: "multi"; multi: MultiMockState };
 
 /**
  * What one request runs against. `checkMode` is the scenario's mode ORed with the server's one-way enterCheckMode()

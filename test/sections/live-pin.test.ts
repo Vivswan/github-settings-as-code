@@ -15,8 +15,7 @@ import type { rulesetsSection } from "../../src/sections/rulesets/index.js";
 type LabelItem = Item<typeof labelsSection.endpoints.list>;
 
 type RulesetBody =
-  | Item<typeof rulesetsSection.endpoints.list>
-  | Body<typeof rulesetsSection.endpoints.get>;
+  Item<typeof rulesetsSection.endpoints.list> | Body<typeof rulesetsSection.endpoints.get>;
 
 type SecretItem = EnvelopedItem<typeof actionsSecretsSection.endpoints.list, "secrets">;
 

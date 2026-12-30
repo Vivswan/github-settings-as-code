@@ -22,7 +22,7 @@ test("the exclude pools agree with the grammar: every accepted pattern compiles 
 });
 
 // A redacted run tells such a pattern by position; a generator that stopped spelling one would leave the leak check nothing to judge.
-test("some exclude pattern spells the whole slug of a non-public pool repository", () => {
+test("some exclude pattern spells the whole slug of a non-public pool repository", async () => {
   const spellsPrivateSlug = (seed: number): boolean => {
     const { meta } = genDiscoveryScenario(new Rng(seed));
     const patterns = (meta.filters.exclude ?? "").toLowerCase().split(/,\s*/);
@@ -30,7 +30,7 @@ test("some exclude pattern spells the whole slug of a non-public pool repository
     return meta.pool.some((repo) => repo.visibility !== "public" && patterns.includes(repo.slug));
   };
 
-  forEachSeed(seedsBelow(3000), spellsPrivateSlug, (spelled) => {
+  await forEachSeed(seedsBelow(3000), spellsPrivateSlug, (spelled) => {
     expect(spelled.filter(Boolean).length).toBeGreaterThan(30);
   });
 });

@@ -186,9 +186,7 @@ export type PreflightAbort = "no" | "yes" | "possible";
  * decides, and a row-less summary table plus the "failed" result must agree with it.
  */
 export type AbortVerdict =
-  | { kind: "aborted" }
-  | { kind: "ran" }
-  | { kind: "contradiction"; problem: string };
+  { kind: "aborted" } | { kind: "ran" } | { kind: "contradiction"; problem: string };
 
 /** The engine's three roll-up flags (orchestrate.ts), mirrored. */
 interface RollupFlags {

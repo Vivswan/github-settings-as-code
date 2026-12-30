@@ -47,10 +47,7 @@ import {
 } from "./secrets-engine.js";
 
 export type RepoSecretsKey =
-  | "actions_secrets"
-  | "dependabot_secrets"
-  | "codespaces_secrets"
-  | "agents_secrets";
+  "actions_secrets" | "dependabot_secrets" | "codespaces_secrets" | "agents_secrets";
 
 /** Routes derive from THIS map, so a key under another family's segment is unrepresentable (the mock would serve the swap and hide it). */
 const SECRETS_SEGMENTS = {
