@@ -323,7 +323,11 @@ export function badDirectiveIssue(actual: unknown, allowed: readonly string[]): 
   );
 }
 
-/** One line of the collected document problems: a top-level `_layering` outside the directive's values. Nothing folds a single document, so the value would never be read; a layer's view never carries the key here, since the fold refuses it first (admit.ts). */
+/**
+ * One line of the collected document problems: a top-level `_layering` outside the directive's values. Nothing folds a
+ * single document, so the value would never be read. A layer's view never carries the key: the fold refuses it first
+ * (admit.ts).
+ */
 export function badLayeringIssue(actual: unknown, allowed: readonly string[]): string {
   return `${outsideValues("_layering", actual, allowed)}. Write one of the values at the top of the file, or remove the key`;
 }

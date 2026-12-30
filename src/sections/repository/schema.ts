@@ -551,7 +551,9 @@ function refuseContradictoryVisibility(
   ctx.addIssue({
     code: "custom",
     path: ["private"],
-    message: `private: ${declared.private} contradicts visibility: ${JSON.stringify(declared.visibility)}, which means private: ${meant}; the two cannot both hold, so the file can never match the repository. Remove private or visibility from the settings file`,
+    message:
+      `private: ${declared.private} contradicts visibility: ${JSON.stringify(declared.visibility)}, which means private: ${meant}; ` +
+      "the two cannot both hold, so the file can never match the repository. Remove private or visibility from the settings file",
   });
 }
 
