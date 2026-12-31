@@ -1,0 +1,25 @@
+# A webhook entry declares `enabled` (the field is `active`) and no live hook has
+# its url. The entry shape passes the key through to the create POST, whose body
+# GitHub's descriptor closes: the mock answers it as a closed body, 422 naming
+# the key, and the section fails. An unknown key inside an otherwise valid
+# config would pass as sent (a misspelled url fails the URL rule instead).
+name: webhooks-unknown-key-create-rejected
+settings:
+  webhooks:
+    - config:
+        url: https://ci.example.com/hook
+        content_type: json
+      enabled: true
+live_state:
+  hooks: []
+inputs:
+  mode: apply
+expect:
+  exit_code: 1
+  result: failed
+  outcomes:
+    webhooks: failed
+  mutations:
+    - POST /repos/{repo}/hooks
+  stdout_contains:
+    - '"enabled" is not a permitted key'

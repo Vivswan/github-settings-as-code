@@ -1,0 +1,15 @@
+# security_and_analysis: null names no feature to turn off, so the parse
+# refuses the file, naming the key and the fix (a mapping of its fields), before
+# any request.
+name: repository-null-security-and-analysis-refused
+settings:
+  repository:
+    security_and_analysis: null
+inputs:
+  mode: check
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - "repository.security_and_analysis has no empty state; write a mapping of its fields"

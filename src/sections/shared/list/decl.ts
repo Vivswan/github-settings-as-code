@@ -405,7 +405,7 @@ interface ListSectionDeclFields<
   /** Dotted write paths holding a `$NAME` reference GitHub never echoes back (a webhook's config.secret): left out of the comparison, resolved at execution, re-sent every run under an unverifiable facet, and read back as a per-item reference. */
   readonly secrets?: readonly SecretPath<Ends, NoInfer<M>>[];
 
-  /** Every entry key GitHub only reports (see ReportedKey), mapped to `true`, so a key left out or one a write takes fails to compile; an entry declaring one draws a note in every plan. */
+  /** Every entry key GitHub only reports (see ReportedKey), mapped to `true`, so a key left out or one a write takes fails to compile; an entry declaring one is refused when the file is parsed. */
   readonly reported: { readonly [P in ReportedKey<Ends>]: true };
 
   /** The update-only keys (see UpdateOnlyKey) at the value a fresh item holds; undeclarable without an update role. */

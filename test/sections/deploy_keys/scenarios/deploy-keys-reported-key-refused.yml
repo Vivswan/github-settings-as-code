@@ -1,0 +1,23 @@
+# A deploy key entry declares `id`, a value GitHub reports and the create does
+# not take. GitHub cannot edit a deploy key, so a declared id could only drive
+# a delete and a recreate on every apply; the parse refuses the file, naming
+# the key and the fix, before any request.
+name: deploy-keys-reported-key-refused
+settings:
+  deploy_keys:
+    - title: deploy-bot
+      key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDeployBotDeployBotDeployBot
+      read_only: true
+      id: 5
+inputs:
+  mode: apply
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      settings.yml has malformed section entries:
+      deploy_keys[0].id: id is a value GitHub reports, not a setting it accepts
+      (the GET returns it, the POST does not take it),
+      so a declared value could never be applied; remove it from the settings file

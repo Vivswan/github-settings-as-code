@@ -1,11 +1,13 @@
 /**
- * Imports only zod, the text leaf, and the leaf modules beside it (none imports a section): a section schema
+ * Imports only zod, the vendored spec's types, the text leaf, and the leaf modules beside it (none imports a section): a section schema
  * importing src/schema.ts back would be a cycle whose top-level consts TDZ-crash at import time, so everything both
  * sides need lives here.
  */
 
+import type { components, operations } from "@octokit/openapi-types";
 import { z } from "zod";
 import { agree } from "../../text.js";
+import type { MustBeNever } from "../../types.js";
 import { renamedKeyError } from "./renamed-key.js";
 import { type Knob, knobOf, markKnob, OPEN_CATCHALL } from "./schema-marks.js";
 import { schemaNode } from "./schema-node.js";
@@ -351,12 +353,63 @@ export function sealedSecretConfig(id: string) {
   return open({ name: secretName, value: z.string() }).meta({ id });
 }
 
+/** The issue for a declared key GitHub only reports; `write` names what does not take it ("the PUT does not take"). */
+export function reportedKeyIssue(key: string, write: string): string {
+  return (
+    `${key} is a value GitHub reports, not a setting it accepts (the GET returns it, ${write} it), ` +
+    "so a declared value could never be applied; remove it from the settings file"
+  );
+}
+
 /**
- * A repository-scope plain-text variable entry; the environments section's nested list is the same shape.
- * COMPAT(v4): a declared created_at or updated_at still parses, rides the write, and is named by a note; delete the note in secrets-and-variables/variables-engine.ts and refuse both here, the rule the actions section's reported-only sweep applies.
+ * Refuses each of `keys` that `holder` declares, at `path` under the key. The holder is read off an open() parse,
+ * which is how a refinement sees a key the shape does not declare; every section applies this one rule to the keys
+ * its GET reports and no write takes.
  */
+export function refuseReportedKeys(
+  ctx: z.core.$RefinementCtx,
+  holder: object,
+  keys: readonly string[],
+  write: string,
+  path: readonly PropertyKey[] = [],
+): void {
+  for (const key of keys) {
+    if (Object.hasOwn(holder, key)) {
+      ctx.addIssue({ code: "custom", path: [...path, key], message: reportedKeyIssue(key, write) });
+    }
+  }
+}
+
+/** A field the variable GET reports that neither write takes; every scope serves the one variable object. */
+type ReportedVariableKey = Exclude<
+  keyof components["schemas"]["actions-variable"],
+  keyof operations["actions/create-repo-variable"]["requestBody"]["content"]["application/json"]
+>;
+
+/** The satisfies and the MustBeNever below pin the list both ways to the vendored spec. */
+const VARIABLE_REPORTED_KEYS = [
+  "created_at",
+  "updated_at",
+] as const satisfies readonly ReportedVariableKey[];
+
+type _VariableReportedKeysComplete = MustBeNever<
+  Exclude<ReportedVariableKey, (typeof VARIABLE_REPORTED_KEYS)[number]>
+>;
+
+/** A repository-scope plain-text variable entry; the environments section's nested list is the same shape. */
 export function variableConfig(id: string) {
-  return open({ name: variableName, value: variableValue }).meta({ id });
+  return open({ name: variableName, value: variableValue })
+    .check(
+      rule((declared, ctx) => {
+        refuseReportedKeys(
+          ctx,
+          declared,
+          VARIABLE_REPORTED_KEYS,
+          "neither the POST nor the PATCH takes",
+        );
+      }),
+    )
+    .meta({ id });
 }
 
 /**

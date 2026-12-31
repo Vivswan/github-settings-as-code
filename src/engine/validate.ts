@@ -2,7 +2,7 @@
 
 import { err, ok, type Result } from "neverthrow";
 import { z } from "zod";
-import { isPlainObject, nonPlainReason, type ProvedPlain } from "../plain-data.js";
+import { isPlainObject, nonPlainReason, type ProvedPlain, valueAt } from "../plain-data.js";
 import type { ProblemOf } from "../problem.js";
 import { LIST_SECTIONS, type ListSection, SECTION_KEYS, type SettingsFile } from "../schema.js";
 import {
@@ -11,7 +11,6 @@ import {
   declaredEntries,
 } from "../sections/contract/declared.js";
 import { listLayering, sectionModule, sectionShape } from "../sections/registry.js";
-import { valueAt } from "../sections/shared/list/write.js";
 import { agree, countNoun } from "../text.js";
 import type { UndeclaredPolicyList } from "../types.js";
 import { type SettingsSource, validateSecretRef } from "./secret-refs.js";

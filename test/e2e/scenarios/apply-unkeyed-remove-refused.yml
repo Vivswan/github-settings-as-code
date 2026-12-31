@@ -1,0 +1,26 @@
+# `_remove` on an entry of a list the registry does not key (a ruleset's
+# bypass_actors) removes nothing and would ride to GitHub as a field of the
+# entry, so the document is refused, naming the marker's path and the fix.
+name: apply-unkeyed-remove-refused
+settings:
+  rulesets:
+    - name: r
+      target: branch
+      enforcement: active
+      bypass_actors:
+        - actor_id: 1
+          actor_type: Team
+          bypass_mode: always
+          _remove: true
+token_permissions:
+  administration: write
+expect:
+  exit_code: 1
+  result: failed
+  zero_requests: true
+  stdout_contains:
+    - >-
+      settings.yml has malformed section entries:
+      rulesets[0].bypass_actors[0]._remove:
+      _remove belongs on an entry of a keyed list, and this list is not keyed,
+      so it removes nothing. Remove the key

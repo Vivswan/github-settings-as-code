@@ -698,33 +698,32 @@ describe("environments deployment branch policies check mode", () => {
 describe("environments keys outside the entry shapes", () => {
   const ENV = "GET /repos/o/r/environments/prod";
 
+  /** Every issue of one entry's parse as `path: message`, the way document validation prints a refusal. */
+  const refusals = (entry: Record<string, unknown>): string[] =>
+    (environmentsSection.shape.safeParse([entry]).error?.issues ?? []).map(
+      (issue) => `${issue.path.join(".")}: ${issue.message}`,
+    );
+
   test.each([
-    ["the environment is missing", {}, 1],
-    ["the live id equals the declared one", { [ENV]: liveEnv("prod", { id: 1 }) }, 1],
-    ["the live id differs", { [ENV]: liveEnv("prod", { id: 99 }) }, 1],
-    ["the live body carries no id", { [ENV]: liveEnv("prod") }, 1],
-    // A reported key declared null is not inert: it drifts against the live id and rides the PUT.
-    ["it is declared null", { [ENV]: liveEnv("prod", { id: 99 }) }, null],
-  ] as Array<[string, Record<string, Route>, number | null]>)(
-    "an entry's id, which GitHub only reports, is named once when %s",
-    async (_state, routes, id) => {
-      // Without the note an id equal to the live one reads clean in every run, until another key drifts and the PUT that carries it answers 422.
-      const checked = await check(new MockApi(routes), [{ name: "prod", id } as EnvironmentConfig]);
-      expect(checked.notes).toEqual([
-        'environments[prod]: "id" is a value GitHub reports, not a setting it accepts (the GET returns it, the PUT does not take it), so GitHub answers this environment\'s PUT with a 422 whenever apply sends one; remove it from the settings file',
+    ["a value", 1],
+    ["null", null],
+  ] as const)(
+    "an entry's id, which GitHub only reports, is refused at parse when declared as %s",
+    (_case, id) => {
+      // Without the refusal an id rode the PUT, whose body GitHub's descriptor closes, and only a note said why.
+      expect(refusals({ name: "prod", id })).toEqual([
+        "0.id: id is a value GitHub reports, not a setting it accepts (the GET returns it, the PUT does not take it), so a declared value could never be applied; remove it from the settings file",
       ]);
     },
   );
 
-  test("two reported keys on one entry share one note, worded for several", async () => {
-    // Without it a note per key, or the one-key grammar over two keys, would print unnoticed.
-    const checked = await check(new MockApi({}), [
-      { name: "prod", node_id: "EN_1", html_url: "https://github.com/o/r" } as EnvironmentConfig,
-    ]);
-    expect(checked.notes).toEqual([
-      'environments[prod]: "node_id", "html_url" are values GitHub reports, not settings it accepts ' +
-        "(the GET returns them, the PUT does not take them), so GitHub answers this environment's PUT with a 422 whenever apply sends one; remove them from the settings file",
-    ]);
+  test("each reported key an entry declares is refused at its own path", () => {
+    expect(refusals({ name: "prod", node_id: "EN_1", html_url: "https://github.com/o/r" })).toEqual(
+      [
+        "0.node_id: node_id is a value GitHub reports, not a setting it accepts (the GET returns it, the PUT does not take it), so a declared value could never be applied; remove it from the settings file",
+        "0.html_url: html_url is a value GitHub reports, not a setting it accepts (the GET returns it, the PUT does not take it), so a declared value could never be applied; remove it from the settings file",
+      ],
+    );
   });
 
   test("control: a key the entry shape declares draws no note", async () => {
@@ -735,53 +734,30 @@ describe("environments keys outside the entry shapes", () => {
     expect(checked.notes).toEqual([]);
   });
 
-  test.each([
-    ["the variable is missing", []],
-    [
-      "the live variable carries another timestamp",
-      [{ name: "X", value: "v", updated_at: "2026-07-01T00:00:00Z" }],
-    ],
-    [
-      "the live variable carries the same timestamp",
-      [{ name: "X", value: "v", updated_at: "2026-01-01T00:00:00Z" }],
-    ],
-    ["the live variable carries no timestamp", [{ name: "X", value: "v" }]],
-  ] as Array<[string, Array<{ name: string; value: string }>]>)(
-    "a variable's updated_at, which GitHub only reports, is named once when %s",
-    async (_state, live) => {
-      // Without the note a timestamp that differs drifts on every check and re-sends its PATCH on every apply, and one that matches reads clean, with no line saying why.
-      const api = new MockApi({ [ENV]: liveEnv("prod"), [VARIABLES_LIST]: variablesBody(live) });
-      const variable = { name: "X", value: "v", updated_at: "2026-01-01T00:00:00Z" };
-      const checked = await check(api, [
-        { name: "prod", variables: [variable as EnvironmentVariableConfig] },
-      ]);
-      expect(checked.notes).toEqual([
-        'environments[prod].variables[X]: "updated_at" is a value GitHub reports, not a setting it accepts ' +
-          "(the GET returns it, neither the POST nor the PATCH takes it), so a declared value that differs from the live one drifts on every check and its update re-runs on every apply without converging; remove it from the settings file",
-      ]);
-    },
-  );
+  test("a nested variable's updated_at, which GitHub only reports, is refused at parse", () => {
+    // The shape is the repository variables' own, so the environments list refuses what actions_variables refuses.
+    expect(
+      refusals({
+        name: "prod",
+        variables: [{ name: "X", value: "v", updated_at: "2026-01-01T00:00:00Z" }],
+      }),
+    ).toEqual([
+      "0.variables.0.updated_at: updated_at is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), so a declared value could never be applied; remove it from the settings file",
+    ]);
+  });
 
-  test.each([
-    ["the pattern is missing", []],
-    ["the pattern is live under another id", [{ id: 41, name: "main", type: "branch" }]],
-    ["the live pattern carries no id", [{ name: "main", type: "branch" }]],
-  ] as Array<[string, Array<{ id?: number; name: string; type: string }>]>)(
-    "a pattern's id, which GitHub only reports, is named once when %s",
-    async (_state, live) => {
-      // Without the note the id rides the create call, is never compared, and the check reads clean.
-      const api = new MockApi({
-        [ENV]: liveProdWithFlag(true),
-        [POLICIES_LIST]: policiesBody(live),
-      });
-      const pattern = { name: "main", id: 7 } as DeploymentBranchPolicyConfig;
-      const checked = await check(api, [envWithPolicies([pattern])]);
-      expect(checked.notes).toEqual([
-        'environments[prod].deployment_branch_policies[main]: "id" is a value GitHub reports, not a setting it accepts ' +
-          "(the GET returns it, the POST does not take it), so the pattern is unaffected and no check reports that as drift; remove it from the settings file",
-      ]);
-    },
-  );
+  test("a pattern's id, which GitHub only reports, is refused at parse", () => {
+    // Without the refusal the id rode the create call, was never compared, and the check read clean.
+    expect(
+      refusals({
+        name: "prod",
+        deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+        deployment_branch_policies: [{ name: "main", id: 7 }],
+      }),
+    ).toEqual([
+      "0.deployment_branch_policies.0.id: id is a value GitHub reports, not a setting it accepts (the GET returns it, the POST does not take it), so a declared value could never be applied; remove it from the settings file",
+    ]);
+  });
 
   test("a pattern key the live pattern does not echo is named beside a clean check", async () => {
     // A typo of `type`: GitHub creates a branch pattern, nothing compares the key afterwards, and without the note no run says so.

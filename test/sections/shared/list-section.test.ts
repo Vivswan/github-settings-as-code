@@ -696,91 +696,89 @@ describe("listSection conflicts", () => {
 });
 
 describe("listSection reported keys", () => {
-  /** A live label with the keys only its GET carries. */
-  const live = [{ id: 1, node_id: "LA_1", name: "bug", color: "d73a4a", description: null }];
-
-  /** What a differing value costs where GitHub can edit the resource, and the note's close. */
-  const UPDATE_TAIL =
-    "so a declared value that differs from the live one drifts on every check and its update re-runs on every apply without converging; remove it from the settings file";
+  /** The refusal of a key the labels routes report, by the write words those routes declare. */
+  const BOTH_WRITES =
+    "is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), so a declared value could never be applied; remove it from the settings file";
 
   test.each([
-    ["a value that differs from the live one", 5, live],
-    ["the live value, which no comparison reports", 1, live],
-    ["null", null, live],
-    ["no live label to compare with", 5, []],
+    ["a value", 5],
+    ["null", null],
   ] as const)(
-    "without the note a declared id is silent or drifts forever, so the entry alone draws it: %s",
-    async (_case, id, labels) => {
-      const { notes } = await sectionRunners(labelsSection).check(
-        new MockApi({ [LIST]: { data: labels } }),
-        { _undeclared: "keep", entries: [{ name: "bug", id } as never] },
-      );
-      expect(notes).toEqual([
-        `labels[bug]: "id" is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), ${UPDATE_TAIL}`,
-      ]);
+    "a declared id is refused at validate, in both declared forms, when it is %s",
+    (_case, id) => {
+      // Without the refusal a declared id rode the write, drifted forever or read clean, and only a note said why.
+      const issue = { path: "[0].id", message: `id ${BOTH_WRITES}` };
+      expect(labelsSection.validate([{ name: "bug", id } as never])).toEqual([issue]);
+      expect(
+        labelsSection.validate({ _undeclared: "keep", entries: [{ name: "bug", id } as never] }),
+      ).toEqual([{ ...issue, path: ".entries[0].id" }]);
     },
   );
 
-  test("the note names the writes the section's own routes declare, and the delete-and-recreate where GitHub cannot edit", async () => {
-    const rulesets = await sectionRunners(rulesetsSection).check(
-      new MockApi({ "GET /repos/o/r/rulesets?per_page=100&page=1": { data: [] } }),
-      [{ name: "main", id: 5 } as never],
-    );
-    expect(rulesets.notes).toEqual([
-      `rulesets[main]: "id" is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PUT takes it), ${UPDATE_TAIL}`,
+  test("the refusal names the writes the section's own routes declare, and the create alone where GitHub cannot edit", () => {
+    expect(rulesetsSection.validate([{ name: "main", id: 5 } as never])).toEqual([
+      {
+        path: "[0].id",
+        message: expect.stringContaining(
+          "(the GET returns it, neither the POST nor the PUT takes it)",
+        ),
+      },
     ]);
-    const autolinks = await sectionRunners(autolinksSection).check(
-      new MockApi({ "GET /repos/o/r/autolinks": { data: [] } }),
-      [
+    expect(
+      autolinksSection.validate([
         {
           key_prefix: "JIRA-",
           url_template: "https://x.test/<num>",
           id: 5,
           updated_at: "x",
         } as never,
-      ],
-    );
-    expect(autolinks.notes).toEqual([
-      'autolinks[JIRA-]: "id", "updated_at" are values GitHub reports, not settings it accepts (the GET returns them, the POST does not take them), ' +
-        "so every apply deletes and recreates the autolink while a declared value differs from the live one; remove them from the settings file",
+      ]),
+    ).toEqual([
+      {
+        path: "[0].id",
+        message: expect.stringContaining("(the GET returns it, the POST does not take it)"),
+      },
+      {
+        path: "[0].updated_at",
+        message: expect.stringContaining("(the GET returns it, the POST does not take it)"),
+      },
     ]);
-    // The same declaration without its update role changes both halves: the write it names and what a differing value costs.
-    const recreated = await sectionRunners(immutable).check(
-      new MockApi({ [LIST]: { data: live } }),
-      { _undeclared: "keep", entries: [{ name: "bug", id: 5 } as never] },
-    );
-    expect(recreated.notes).toEqual([
-      'labels[bug]: "id" is a value GitHub reports, not a setting it accepts (the GET returns it, the POST does not take it), ' +
-        "so every apply deletes and recreates the label while a declared value differs from the live one; remove it from the settings file",
+    // The same declaration without its update role names the create alone.
+    expect(
+      immutable.validate({ _undeclared: "keep", entries: [{ name: "bug", id: 5 } as never] }),
+    ).toEqual([
+      {
+        path: ".entries[0].id",
+        message: expect.stringContaining("(the GET returns it, the POST does not take it)"),
+      },
     ]);
   });
 
-  test("a reported key the live item lacks draws its own note alone, never the unechoed-key note too; a misspelt key beside it keeps that one", async () => {
+  test("a misspelt key the live item lacks draws the unechoed-key note", async () => {
     const bare = [{ name: "bug", color: "d73a4a", description: null }];
     const check = (entry: Record<string, unknown>) =>
       sectionRunners(labelsSection).check(new MockApi({ [LIST]: { data: bare } }), {
         _undeclared: "keep",
         entries: [entry as never],
       });
-    expect((await check({ name: "bug", node_id: "LA_9", colr: "000000" })).notes).toEqual([
-      `labels[bug]: "node_id" is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), ${UPDATE_TAIL}`,
+    expect((await check({ name: "bug", colr: "000000" })).notes).toEqual([
       'labels[bug]: declared key "colr" does not exist on the live label, so if GitHub ignores it this update will re-run on every apply without converging. Fix the key name, or remove it from the settings file',
     ]);
     // The controls: a key the writes take, and an entry that declares nothing else, draw no note.
     expect((await check({ name: "bug", color: "000000" })).notes).toEqual([]);
     expect((await check({ name: "bug" })).notes).toEqual([]);
+  });
 
-    // A key the live item lacks UNDER a reported mapping is that mapping's to name: "fix the key name" would be the wrong advice.
-    const milestones = await sectionRunners(milestonesSection).check(
-      new MockApi({
-        "GET /repos/o/r/milestones?state=all&per_page=100&page=1": {
-          data: [{ number: 1, title: "v1", due_on: null, creator: { login: "octocat" } }],
-        },
-      }),
-      [{ title: "v1", creator: { login: "octocat", nickname: "cat" } } as never],
-    );
-    expect(milestones.notes).toEqual([
-      `milestones[v1]: "creator" is a value GitHub reports, not a setting it accepts (the GET returns it, neither the POST nor the PATCH takes it), ${UPDATE_TAIL}`,
+  test("a key the live item lacks under a reported mapping is no misspelling: the mapping is refused at its own key", () => {
+    expect(
+      milestonesSection.validate([
+        { title: "v1", creator: { login: "octocat", nickname: "cat" } } as never,
+      ]),
+    ).toEqual([
+      {
+        path: "[0].creator",
+        message: expect.stringContaining("creator is a value GitHub reports"),
+      },
     ]);
   });
 

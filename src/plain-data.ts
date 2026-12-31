@@ -139,6 +139,18 @@ export function own<V>(record: Readonly<Record<string, V>>, key: string): V | un
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
+/** The own value at `path`; undefined once a step is missing, so a null the author wrote reads as null, not as absent. */
+export function valueAt(record: unknown, path: readonly PropertyKey[]): unknown {
+  let node: unknown = record;
+  for (const step of path) {
+    if (typeof node !== "object" || node === null || !Object.hasOwn(node, step)) {
+      return undefined;
+    }
+    node = (node as Record<PropertyKey, unknown>)[step];
+  }
+  return node;
+}
+
 /** Set an own data property whatever the key; assigning `__proto__` would set the prototype. */
 export function put(record: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(record, key, {

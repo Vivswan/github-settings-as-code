@@ -26,9 +26,9 @@ coverage:
       - Undeclared environments are left untouched.
       - >-
         A key the entry shape does not declare rides the PUT. One the GET reports and the PUT does not
-        take (id, node_id, url, html_url, created_at, updated_at, protection_rules) is named by a
-        note in check and in apply. Any other, unless declared null or as an empty string, is named
-        by a note once the environment exists and its GET does not echo the key.
+        take (id, node_id, url, html_url, created_at, updated_at, protection_rules) is refused at
+        parse. Any other, unless declared null or as an empty string, is named by a note once the
+        environment exists and its GET does not echo the key.
       - >-
         In check mode against a missing environment the declared variables, secrets, patterns, and
         protection rules cannot be listed, so notes say they are unverifiable until it exists; against
@@ -59,8 +59,8 @@ coverage:
         undeclared ones by default (the wrapped `_undeclared: keep` form keeps them as notes).
       - Names match case-insensitively, values are plain text by design.
       - >-
-        A declared created_at or updated_at, which the GET reports and neither write takes, is named
-        by a note in check and in apply.
+        A declared created_at or updated_at, which the GET reports and neither write takes, is
+        refused at parse, naming the key.
   - area: "[Environment secrets](https://docs.github.com/en/rest/actions/secrets)"
     keys: secrets
     endpoints: [listSecrets, secretsPublicKey, putSecret, removeSecret]
@@ -94,9 +94,9 @@ coverage:
         it can never help reconciliation.
       - >-
         A pattern key outside name and type rides the create call and no run compares it, so it adds
-        no drift. One the GET reports (id, node_id) is named by a note in check and in apply. Any
-        other, unless declared null or as an empty string, is named by a note once the live pattern
-        exists and does not echo the key.
+        no drift. One the GET reports (id, node_id) is refused at parse. Any other, unless declared
+        null or as an empty string, is named by a note once the live pattern exists and does not echo
+        the key.
       - >-
         Declaring the key requires the singular `deployment_branch_policy` sibling with
         custom_branch_policies: true (rejected upfront otherwise, since the pattern writes would 404

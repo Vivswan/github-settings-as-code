@@ -1,8 +1,7 @@
 /**
  * The keys GitHub only reports on an environment entry and on a branch-policy pattern: its GET returns them and
- * the write does not take them. The open shapes in schema.ts still parse one, so a plan names it in a note
- * (../shared/reported-key-note.ts). Each list is pinned both ways to the vendored spec, by its satisfies and its
- * MustBeNever.
+ * the write does not take them, so the open shapes in schema.ts refuse one by name (refuseReportedKeys). Each list
+ * is pinned both ways to the vendored spec, by its satisfies and its MustBeNever.
  */
 
 import type { components, operations } from "@octokit/openapi-types";

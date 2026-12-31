@@ -10,9 +10,11 @@ import type { Io } from "../io.js";
 import { isPlainObject, type ProvedPlain } from "../plain-data.js";
 import {
   badDirectiveIssue,
+  badLayeringIssue,
   type SettingsProblem,
   singleDocumentRemovalIssue,
   type TopLevelShape,
+  unkeyedRemovalIssue,
   unknownDirectivesIssue,
   unknownSectionsIssue,
 } from "../problem.js";
@@ -32,9 +34,10 @@ import {
   planDrift,
 } from "../sections/contract/plan.js";
 import { SECTIONS } from "../sections/registry.js";
+import { LAYERINGS } from "../sections/shared/schema-helpers.js";
 import { agree, countNoun } from "../text.js";
 import type { MustBeNever, UndeclaredPolicy } from "../types.js";
-import { unreadDirectiveNotes } from "./directives.js";
+import { isLayering } from "./directives.js";
 import { executePlan } from "./execute.js";
 import { UNDECLARED_POLICIES } from "./layers.js";
 import type { RunOutcome } from "./outcome.js";
@@ -110,9 +113,6 @@ export interface ValidateOptions {
 
   /** Who authored the document, "operator" when omitted; the multi-repo flow passes "target" for a target's own settings.yml, so a secret reference in it is refused here, with the rest of the document's problems. */
   readonly secretSource?: SettingsSource | undefined;
-
-  /** A layer's way back from its standalone view to the file as written (`StandaloneView.asWritten`), for the path a warning names; a document judged as written passes none. */
-  readonly asWritten?: ((path: string) => string) | undefined;
 }
 
 /** What one section's run ends in: the drift it found (check) or the changes it made (apply), with its notes. */
@@ -147,6 +147,57 @@ interface SectionRun {
 type Denied = Extract<SectionFailure, { kind: "permission-denied" }>;
 
 /**
+ * The top-level directive problems: unknown underscore keys, an `_undeclared` outside its policies, a `_layering`
+ * outside its values; with the policy an admitted `_undeclared` names. A misspelled directive dropped as a private
+ * note (`_layerin: replace`) would merge a layer the author meant to replace, so the underscore admits nothing else.
+ */
+function directiveIssues(
+  settings: Record<string, unknown>,
+  strangers: readonly string[],
+): { issues: string[]; policy: UndeclaredPolicy | undefined } {
+  const issues: string[] = [];
+  const unknownDirectives = strangers.filter((key) => key.startsWith("_"));
+  if (unknownDirectives.length > 0) {
+    issues.push(unknownDirectivesIssue(unknownDirectives));
+  }
+  const directive = settings._undeclared;
+  const policy = UNDECLARED_POLICIES.find((value) => value === directive);
+  if (directive !== undefined && policy === undefined) {
+    issues.push(badDirectiveIssue(directive, UNDECLARED_POLICIES));
+  }
+  const layering = settings._layering;
+  if (layering !== undefined && !isLayering(layering)) {
+    issues.push(badLayeringIssue(layering, LAYERINGS));
+  }
+  return { issues, policy };
+}
+
+/**
+ * The unknown top-level sections as one issue, or null after a warning when every one sits outside a non-empty
+ * `sections` allowlist: that lets an older action version coexist with a config written for a newer one.
+ */
+function unknownSectionsProblem(
+  unknownKeys: readonly string[],
+  allowed: ReadonlySet<string>,
+  sourceLabel: string,
+  io: Io,
+): string | null {
+  if (unknownKeys.length === 0) {
+    return null;
+  }
+  if (allowed.size === 0 || unknownKeys.some((key) => allowed.has(key))) {
+    return unknownSectionsIssue(unknownKeys, SECTION_KEYS);
+  }
+  const them = agree(unknownKeys.length, "it", "them");
+  io.annotate(
+    "warning",
+    `ignoring unknown top-level ${agree(unknownKeys.length, "section", "sections")} outside the "sections" allowlist: ${unknownKeys.join(", ")}. ` +
+      `Upgrade the action to a version that knows ${them}, or remove ${them} from ${sourceLabel}`,
+  );
+  return null;
+}
+
+/**
  * The ONE boundary that turns a raw parsed document into the ValidatedSettings the engine accepts. Unknown top-level
  * keys are errors, except outside a non-empty `sections` allowlist, where they downgrade to a warning; an unknown
  * underscore key is an error under every allowlist, since the underscore names this action's directives and nothing else.
@@ -172,37 +223,21 @@ export function validateSettingsDoc(
   }
   const knownSections = new Set<string>(SECTION_KEYS);
   const directives = new Set<string>(DOCUMENT_DIRECTIVE_KEYS);
-  const allowed: ReadonlySet<string> = sections.only;
-  // A misspelled section silently doing nothing would break the loud-failure promise, and so would a misspelled
-  // directive: `_layerin: replace` dropped as a private note would merge a layer the author meant to replace.
+  // A misspelled section silently doing nothing would break the loud-failure promise.
   const strangers = Object.keys(settings).filter(
     (key) => !knownSections.has(key) && !directives.has(key),
   );
   // Every document problem is collected into one list, so one run names every fix: the strange keys first, then
   // what each section's shape found.
-  const issues: string[] = [];
-  const unknownDirectives = strangers.filter((key) => key.startsWith("_"));
-  if (unknownDirectives.length > 0) {
-    issues.push(unknownDirectivesIssue(unknownDirectives));
-  }
-  const directive = (settings as Record<string, unknown>)._undeclared;
-  const policy = UNDECLARED_POLICIES.find((value) => value === directive);
-  if (directive !== undefined && policy === undefined) {
-    issues.push(badDirectiveIssue(directive, UNDECLARED_POLICIES));
-  }
-  const unknownKeys = strangers.filter((key) => !key.startsWith("_"));
-  if (unknownKeys.length > 0) {
-    if (allowed.size === 0 || unknownKeys.some((key) => allowed.has(key))) {
-      issues.push(unknownSectionsIssue(unknownKeys, SECTION_KEYS));
-    } else {
-      // A `sections` allowlist lets an older action version coexist with a config written for a newer one.
-      const them = agree(unknownKeys.length, "it", "them");
-      io.annotate(
-        "warning",
-        `ignoring unknown top-level ${agree(unknownKeys.length, "section", "sections")} outside the "sections" allowlist: ${unknownKeys.join(", ")}. ` +
-          `Upgrade the action to a version that knows ${them}, or remove ${them} from ${sourceLabel}`,
-      );
-    }
+  const { issues, policy } = directiveIssues(settings as Record<string, unknown>, strangers);
+  const unknownSections = unknownSectionsProblem(
+    strangers.filter((key) => !key.startsWith("_")),
+    sections.only,
+    sourceLabel,
+    io,
+  );
+  if (unknownSections !== null) {
+    issues.push(unknownSections);
   }
   // `_remove: true` drops a LOWER layer's entry; this document is nobody's higher layer (a layer of a fold arrives as
   // its standalone view, removals already gone). Left to the shapes, an open entry shape would pass the marker to
@@ -210,6 +245,10 @@ export function validateSettingsDoc(
   // key, so judged as written it would fail every other required field, and a closed shape would name the marker again.
   const removals = separateRemovals(settings);
   issues.push(...removals.sites.map(singleDocumentRemovalIssue));
+  // A marker in a list nothing keys stays in the document the shapes judge, so it is refused by its path as written:
+  // the walk counted past this document's own removal entries. A layer arrives as its standalone view, and its own
+  // validation (validateLayer) renumbers every issue once, this one included.
+  issues.push(...removals.unkeyed.map((path) => removals.asWritten(unkeyedRemovalIssue(path))));
   const shapes = validateSectionShapes(
     (removals.sites.length === 0 ? settings : removals.rest) as Record<string, unknown>,
     sourceLabel,
@@ -221,16 +260,6 @@ export function validateSettingsDoc(
   if (issues.length > 0) {
     return err({ code: "settings-malformed-sections", source: sourceLabel, issues });
   }
-  // Only a document that runs is warned: in a refused one a closed shape may have named the marker itself.
-  // COMPAT(v4): a single document whose top-level _layering is outside its values still runs, under a warning; delete the warning and refuse the value as _undeclared's is refused above
-  // COMPAT(v4): a _remove on an entry no list keys still runs and passes through as a field, under a warning; delete the warning and refuse each path with the removal sites above
-  unreadDirectiveNotes(sourceLabel, {
-    layering: (settings as Record<string, unknown>)._layering,
-    unkeyed: removals.unkeyed,
-    asWritten: options.asWritten,
-  }).forEach((note) => {
-    io.annotate("warning", note);
-  });
   return shapes.map((parsed) => mintValidatedSettings(parsed, policy ?? options.undeclared));
 }
 

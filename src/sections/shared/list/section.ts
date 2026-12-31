@@ -7,6 +7,7 @@
 
 import type { Result } from "neverthrow";
 import type { z } from "zod";
+import { valueAt } from "../../../plain-data.js";
 import { type DeclaredSecretValue, secretValuesOf } from "../../contract/declared.js";
 import type { SectionFailure } from "../../contract/errors.js";
 import type { SectionSnapshot } from "../../contract/module.js";
@@ -24,7 +25,7 @@ import type {
 } from "./decl.js";
 import { planList, validateList } from "./plan.js";
 import { snapshotList } from "./snapshot.js";
-import { identityClaims, pathOf, valueAt } from "./write.js";
+import { identityClaims, pathOf } from "./write.js";
 
 /**
  * valueAt() walks the erased entry, so a declared secret field reads as `unknown`: absent on an entry that leaves

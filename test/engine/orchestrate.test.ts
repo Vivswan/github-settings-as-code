@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { err, ok } from "neverthrow";
 
-import { unkeyedRemovalNote } from "../../src/engine/directives.js";
-import { standaloneView } from "../../src/engine/layers.js";
 import {
   preflightProbe,
   type RepoRunOptions,
@@ -15,9 +13,11 @@ import { SectionSelection } from "../../src/engine/section-selection.js";
 import { publicDetail, redactedChannel } from "../../src/flows/redact.js";
 import { silentIo } from "../../src/io.js";
 import {
+  badLayeringIssue,
   describeProblem,
   singleDocumentRemovalIssue,
   type TopLevelShape,
+  unkeyedRemovalIssue,
   unknownDirectivesIssue,
   unknownSectionsIssue,
 } from "../../src/problem.js";
@@ -28,6 +28,7 @@ import type { SectionPlan } from "../../src/sections/contract/plan.js";
 import { interactionLimitsSection } from "../../src/sections/interaction_limits/index.js";
 import { pagesSection } from "../../src/sections/pages/index.js";
 import { rulesetsSection } from "../../src/sections/rulesets/index.js";
+import { LAYERINGS } from "../../src/sections/shared/schema-helpers.js";
 import { workflowsSection } from "../../src/sections/workflows/index.js";
 import { captureIo } from "../io/capture.js";
 import { MockApi } from "../mock-api.js";
@@ -370,25 +371,29 @@ describe("validateSettingsDoc", () => {
     ).toBe(true);
   });
 
-  // Nothing folds a single document, so nothing read the value: `_layering: union` ran silently, while mode: render refused the same file as a layer.
+  // Nothing folds a single document, so nothing would read the value: `_layering: union` once ran silently, while mode: render refused the same file as a layer.
   test.each<[what: string, value: unknown, got: string]>([
     ["a string outside its values", "union", "a string that is none of them"],
     ["null", null, "null"],
   ])(
-    "a single document's top-level _layering that is %s draws one warning naming the values, and the document still validates",
+    "a single document's top-level _layering that is %s is refused, naming the values, as a layer's is by the fold",
     (_what, value, got) => {
       const { io, annotations } = captureIo();
       const doc = { _layering: value, labels: [{ name: "bug" }] };
-      expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io).isOk()).toBe(true);
-      expect(annotations).toEqual([
-        `warning: s.yml: _layering must be one of "replace", "shallow", "deep"; got ${got}. ` +
-          "A single document is not folded, so the directive is not read and the run goes on; mode: render refuses this file as a layer. " +
-          "Write one of the values, or remove the key; the next major version refuses it here too",
-      ]);
+      expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io)).toEqual(
+        err({
+          code: "settings-malformed-sections",
+          source: "s.yml",
+          issues: [
+            `_layering must be one of "replace", "shallow", "deep"; got ${got}. Write one of the values at the top of the file, or remove the key`,
+          ],
+        }),
+      );
+      expect(annotations).toEqual([]);
     },
   );
 
-  test("control: a top-level _layering of the set is the file's directive as a layer, so a single document carries it without a warning", () => {
+  test("control: a top-level _layering of the set is the file's directive as a layer, so a single document carries it", () => {
     const { io, annotations } = captureIo();
     const doc = { _layering: "shallow", labels: [{ name: "bug" }] };
     expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io).isOk()).toBe(true);
@@ -548,20 +553,23 @@ describe("validateSettingsDoc", () => {
   );
 
   // The class the removal walk passed over: a list of mappings the registry does not key. The marker removes nothing
-  // there, and it rode to GitHub as a field named _remove with nothing said.
-  test("the warning for a marker no list keys says what becomes of it and the fix, and the validated document keeps the entry as written", () => {
+  // there, and it once rode to GitHub as a field named _remove with nothing said.
+  test("a marker no list keys is refused by its path, saying what it would do and the fix", () => {
     const { io, annotations } = captureIo();
     const doc = ruleset({ bypass_actors: [{ ...TEAM_ACTOR, _remove: true }] });
-    const validated = validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io);
-    expect(annotations).toEqual([
-      "warning: s.yml: rulesets[0].bypass_actors[0]._remove: _remove belongs on an entry of a keyed list, and this list is not keyed, so it removes nothing and passes through as a field of the entry. Remove the key; the next major version refuses it",
-    ]);
-    expect(JSON.stringify(validated._unsafeUnwrap())).toContain(
-      '"bypass_actors":[{"actor_id":1,"actor_type":"Team","bypass_mode":"always","_remove":true}]',
+    expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io)).toEqual(
+      err({
+        code: "settings-malformed-sections",
+        source: "s.yml",
+        issues: [
+          "rulesets[0].bypass_actors[0]._remove: _remove belongs on an entry of a keyed list, and this list is not keyed, so it removes nothing. Remove the key",
+        ],
+      }),
     );
+    expect(annotations).toEqual([]);
   });
 
-  // The rest of the class, one list each: the same warning by its own path.
+  // The rest of the class, one list each: the same refusal by its own path.
   test.each<[list: string, doc: Record<string, unknown>, site: string]>([
     [
       "a rule's required_status_checks, below a nested keyed entry",
@@ -658,21 +666,23 @@ describe("validateSettingsDoc", () => {
       },
       "rulesets.entries[0].bypass_actors[0]._remove",
     ],
-  ])(
-    "_remove on an entry of %s draws a warning naming its path, and the entry stays as written",
-    (_list, doc, site) => {
-      const { io, annotations } = captureIo();
-      const validated = validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io);
-      expect(annotations).toEqual([`warning: ${unkeyedRemovalNote("s.yml", site)}`]);
-      expect(JSON.stringify(validated._unsafeUnwrap())).toContain('"_remove":');
-    },
-  );
+  ])("_remove on an entry of %s is refused by its path", (_list, doc, site) => {
+    const { io, annotations } = captureIo();
+    expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io)).toEqual(
+      err({
+        code: "settings-malformed-sections",
+        source: "s.yml",
+        issues: [unkeyedRemovalIssue(site)],
+      }),
+    );
+    expect(annotations).toEqual([]);
+  });
 
-  // The warnings speak of a document that runs. Beside a refusal the marker's one said "passes through" of a key a
-  // closed shape had just refused, and promised for the next major what this run already did.
-  test.each<[what: string, doc: Record<string, unknown>, issue: string | RegExp]>([
+  // Every stray directive is one line of the same refusal, so a file with several takes one run to fix: the
+  // top-level directives first, then the removal sites, then the markers no list keys, then what the shapes found.
+  test.each<[what: string, doc: Record<string, unknown>, issues: (string | RegExp)[]]>([
     [
-      "a closed entry shape names the marker itself",
+      "a closed entry shape names the marker beside the refusal's own line",
       {
         branches: [
           {
@@ -683,10 +693,13 @@ describe("validateSettingsDoc", () => {
           },
         ],
       },
-      /^branches\[0\]\.protection\.required_status_checks\.checks\[0\]: .* remove "_remove"$/,
+      [
+        unkeyedRemovalIssue("branches[0].protection.required_status_checks.checks[0]._remove"),
+        /^branches\[0\]\.protection\.required_status_checks\.checks\[0\]: .* remove "_remove"$/,
+      ],
     ],
     [
-      "a keyed removal stops it, a bad top-level _layering beside it",
+      "a bad top-level _layering, a keyed removal, and a marker no list keys",
       {
         _layering: "union",
         rulesets: [
@@ -694,61 +707,24 @@ describe("validateSettingsDoc", () => {
           ...ruleset({ bypass_actors: [{ ...TEAM_ACTOR, _remove: true }] }).rulesets,
         ],
       },
-      singleDocumentRemovalIssue("rulesets[0]._remove"),
+      [
+        badLayeringIssue("union", LAYERINGS),
+        singleDocumentRemovalIssue("rulesets[0]._remove"),
+        unkeyedRemovalIssue("rulesets[1].bypass_actors[0]._remove"),
+      ],
     ],
-  ])(
-    "a refused document draws no warning for a directive nothing reads: %s",
-    (_what, doc, issue) => {
-      const { io, annotations } = captureIo();
-      expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io)).toEqual(
-        err({
-          code: "settings-malformed-sections",
-          source: "s.yml",
-          issues: [typeof issue === "string" ? issue : expect.stringMatching(issue)],
-        }),
-      );
-      expect(annotations).toEqual([]);
-    },
-  );
-
-  // The way back reads a path's steps, so a key that only looks like one must not be read as one: unquoted, the
-  // `[0]` of the key below was renumbered with the rules list the removal shifted.
-  test("a passthrough key spelled like a list step is quoted in the path a warning names, as an issue's is, so a removal in the list it resembles never renumbers it", () => {
+  ])("the collected refusal lists every stray directive in order: %s", (_what, doc, issues) => {
     const { io, annotations } = captureIo();
-    const view = standaloneView(
-      ruleset({
-        rules: [{ type: "creation", _remove: true }, { type: "deletion" }],
-        "rules[0]": [{ _remove: true }],
+    expect(validateSettingsDoc(doc, "s.yml", SectionSelection.ALL, io)).toEqual(
+      err({
+        code: "settings-malformed-sections",
+        source: "s.yml",
+        issues: issues.map((issue) =>
+          typeof issue === "string" ? issue : expect.stringMatching(issue),
+        ),
       }),
     );
-    const options = { asWritten: view.asWritten };
-    expect(
-      validateSettingsDoc(view.doc, "repo.yml", SectionSelection.ALL, io, options).isOk(),
-    ).toBe(true);
-    expect(annotations).toEqual([
-      `warning: ${unkeyedRemovalNote("repo.yml", 'rulesets[0]["rules[0]"][0]._remove')}`,
-    ]);
-  });
-
-  // A layer is judged as its standalone view, the keyed removals gone, so the view's index is not the file's; the
-  // wrapper form is the one whose path the way back reads through .entries.
-  test("a layer's view hands over its way back, so a warning names the wrapper's entry by its index in the layer as written", () => {
-    const { io, annotations } = captureIo();
-    const view = standaloneView({
-      rulesets: {
-        entries: [
-          { name: "old", _remove: true },
-          ...ruleset({ bypass_actors: [{ ...TEAM_ACTOR, _remove: true }] }).rulesets,
-        ],
-      },
-    });
-    const options = { asWritten: view.asWritten };
-    expect(
-      validateSettingsDoc(view.doc, "repo.yml", SectionSelection.ALL, io, options).isOk(),
-    ).toBe(true);
-    expect(annotations).toEqual([
-      `warning: ${unkeyedRemovalNote("repo.yml", "rulesets.entries[1].bypass_actors[0]._remove")}`,
-    ]);
+    expect(annotations).toEqual([]);
   });
 
   test("control: a cyclic passthrough value still ends in the boundary's refusal, since the marker walk does not follow a cycle", () => {
