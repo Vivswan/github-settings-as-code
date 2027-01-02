@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.0.0](https://github.com/Vivswan/github-settings-as-code/compare/source-v3.2.0...source-v4.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* five settings-file mistakes v3 parsed and noted or warned about now fail validation, naming the key and the fix:
+    - a declared key GitHub only reports and no write takes (an entry's id, node_id, url, timestamps, and the other keys each section's coverage lists, or a variable's created_at or updated_at); remove it from the settings file
+    - repository.private beside a repository.visibility that means the other value; remove one of the two keys
+    - repository.security_and_analysis: null; remove the key, or write a mapping of its fields
+    - a single document's top-level _layering outside replace, shallow, and deep, as a layer's already did; write one of the values, or remove the key
+    - a _remove key on an entry of a list that is not keyed (a ruleset's bypass_actors), whatever its value; remove the key
+* **report:** a private report sealed to an age1tag1 or age1tagpq1 recipient needs age-plugin-se 0.3.0 or age-plugin-yubikey 0.6.0 or later to decrypt, and a YubiKey identity file written before 0.6.0 regenerated; see docs/operate/private-repositories.md.
+
+### Features
+
+* refuse at parse what v3 noted, retiring the COMPAT(v4) paths ([1261cf2](https://github.com/Vivswan/github-settings-as-code/commit/1261cf2584316d0cefd5815e196dae5d73b60f3f))
+* **report:** seal tagged recipients with age 1.4's v2 stanzas ([a828955](https://github.com/Vivswan/github-settings-as-code/commit/a828955ff2e505e6d5081c000b5472b3b3b3aa57))
+
 ## [3.2.0](https://github.com/Vivswan/github-settings-as-code/compare/source-v3.1.0...source-v3.2.0) (2026-12-08)
 
 
